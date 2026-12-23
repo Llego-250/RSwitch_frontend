@@ -24,8 +24,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as InclusionRouteImport } from './routes/inclusion'
 import { Route as GovernanceRouteImport } from './routes/governance'
-import { Route as FraudRouteImport } from './routes/fraud'
-import { Route as CreditRiskRouteImport } from './routes/credit-risk'
 import { Route as ComplianceRouteImport } from './routes/compliance'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AiRouteImport } from './routes/ai'
@@ -107,16 +105,6 @@ const GovernanceRoute = GovernanceRouteImport.update({
   path: '/governance',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FraudRoute = FraudRouteImport.update({
-  id: '/fraud',
-  path: '/fraud',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CreditRiskRoute = CreditRiskRouteImport.update({
-  id: '/credit-risk',
-  path: '/credit-risk',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ComplianceRoute = ComplianceRouteImport.update({
   id: '/compliance',
   path: '/compliance',
@@ -149,8 +137,6 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AiRoute
   '/audit': typeof AuditRoute
   '/compliance': typeof ComplianceRoute
-  '/credit-risk': typeof CreditRiskRoute
-  '/fraud': typeof FraudRoute
   '/governance': typeof GovernanceRoute
   '/inclusion': typeof InclusionRoute
   '/integrations': typeof IntegrationsRoute
@@ -173,8 +159,6 @@ export interface FileRoutesByTo {
   '/ai': typeof AiRoute
   '/audit': typeof AuditRoute
   '/compliance': typeof ComplianceRoute
-  '/credit-risk': typeof CreditRiskRoute
-  '/fraud': typeof FraudRoute
   '/governance': typeof GovernanceRoute
   '/inclusion': typeof InclusionRoute
   '/integrations': typeof IntegrationsRoute
@@ -198,8 +182,6 @@ export interface FileRoutesById {
   '/ai': typeof AiRoute
   '/audit': typeof AuditRoute
   '/compliance': typeof ComplianceRoute
-  '/credit-risk': typeof CreditRiskRoute
-  '/fraud': typeof FraudRoute
   '/governance': typeof GovernanceRoute
   '/inclusion': typeof InclusionRoute
   '/integrations': typeof IntegrationsRoute
@@ -224,8 +206,6 @@ export interface FileRouteTypes {
     | '/ai'
     | '/audit'
     | '/compliance'
-    | '/credit-risk'
-    | '/fraud'
     | '/governance'
     | '/inclusion'
     | '/integrations'
@@ -248,8 +228,6 @@ export interface FileRouteTypes {
     | '/ai'
     | '/audit'
     | '/compliance'
-    | '/credit-risk'
-    | '/fraud'
     | '/governance'
     | '/inclusion'
     | '/integrations'
@@ -272,8 +250,6 @@ export interface FileRouteTypes {
     | '/ai'
     | '/audit'
     | '/compliance'
-    | '/credit-risk'
-    | '/fraud'
     | '/governance'
     | '/inclusion'
     | '/integrations'
@@ -297,8 +273,6 @@ export interface RootRouteChildren {
   AiRoute: typeof AiRoute
   AuditRoute: typeof AuditRoute
   ComplianceRoute: typeof ComplianceRoute
-  CreditRiskRoute: typeof CreditRiskRoute
-  FraudRoute: typeof FraudRoute
   GovernanceRoute: typeof GovernanceRoute
   InclusionRoute: typeof InclusionRoute
   IntegrationsRoute: typeof IntegrationsRoute
@@ -423,20 +397,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GovernanceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/fraud': {
-      id: '/fraud'
-      path: '/fraud'
-      fullPath: '/fraud'
-      preLoaderRoute: typeof FraudRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/credit-risk': {
-      id: '/credit-risk'
-      path: '/credit-risk'
-      fullPath: '/credit-risk'
-      preLoaderRoute: typeof CreditRiskRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/compliance': {
       id: '/compliance'
       path: '/compliance'
@@ -481,8 +441,6 @@ const rootRouteChildren: RootRouteChildren = {
   AiRoute: AiRoute,
   AuditRoute: AuditRoute,
   ComplianceRoute: ComplianceRoute,
-  CreditRiskRoute: CreditRiskRoute,
-  FraudRoute: FraudRoute,
   GovernanceRoute: GovernanceRoute,
   InclusionRoute: InclusionRoute,
   IntegrationsRoute: IntegrationsRoute,
