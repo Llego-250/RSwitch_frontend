@@ -1,3 +1,4 @@
+import { canOpenRoute } from "@/lib/routeAccess";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FileText, RefreshCw } from "lucide-react";
 import { AppShell, PrimaryButton } from "@/components/AppShell";
@@ -53,7 +54,7 @@ function Dashboard() {
   const card = (key: string, className = "") => {
     const widget = d?.data[key];
     const View = WIDGET_VIEWS[key];
-    if (!widget || !View) return null;
+    if (!widget || !View || (widget.link && !canOpenRoute(role, widget.link))) return null;
     return (
       <WidgetCard
         key={key}

@@ -1,3 +1,5 @@
+import { canOpenRoute } from "@/lib/routeAccess";
+import { useRole } from "@/context/RoleContext";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -27,6 +29,7 @@ function NotificationHistory() {
   const filters = { status, severity, q: search.trim() };
   const history = useNotificationHistory(filters);
   const queryClient = useQueryClient();
+  const { role } = useRole();
   const navigate = useNavigate();
   const rows = history.data ?? [];
 
@@ -124,7 +127,7 @@ function NotificationHistory() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       className={`text-left text-sm ${n.read ? "font-medium" : "font-bold"} text-slate-900 dark:text-white hover:underline disabled:no-underline`}
-                      disabled={!n.link}
+                      disabled={!canOpenRoute(role, n.link)}
                       onClick={() => {
                         if (!n.read) setRead(n, true);
                         if (n.link) navigate({ to: n.link });

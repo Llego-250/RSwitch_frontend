@@ -12,7 +12,7 @@ import { downloadRun, type ReportRun } from "@/lib/reports";
 import {
   fmtDuration,
   timeAgo,
-  useOpenLink,
+  useDashboardLinks,
   type ActionItemsData,
   type ActivityData,
   type AlertsData,
@@ -192,7 +192,7 @@ export function ComplianceRate({ data }: { data: RateData }) {
 }
 
 export function OverdueActionItems({ data }: { data: ActionItemsData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   return (
     <div>
       <div className="grid grid-cols-3 gap-3">
@@ -204,7 +204,11 @@ export function OverdueActionItems({ data }: { data: ActionItemsData }) {
         <ul className="mt-3">
           {data.items.map((i, n) => (
             <li key={n}>
-              <button className={linkRowCls} onClick={() => open(i.link)}>
+              <button
+                className={linkRowCls}
+                disabled={!canOpen(i.link)}
+                onClick={() => open(i.link)}
+              >
                 <span className="flex-1 min-w-0">
                   <span className="block font-semibold text-[#172033] dark:text-slate-100 truncate">
                     {i.description}
@@ -228,7 +232,7 @@ export function OverdueActionItems({ data }: { data: ActionItemsData }) {
 }
 
 export function RecentActivity({ data }: { data: ActivityData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   if (!data.items.length)
     return (
       <Empty>
@@ -240,7 +244,7 @@ export function RecentActivity({ data }: { data: ActivityData }) {
     <ol>
       {data.items.map((e, n) => (
         <li key={n}>
-          <button className={linkRowCls} onClick={() => open(e.link)} disabled={!e.link}>
+          <button className={linkRowCls} disabled={!canOpen(e.link)} onClick={() => open(e.link)}>
             <span className="w-20 shrink-0 text-[#7B8798] tabular-nums" title={fmtDateTime(e.at)}>
               {timeAgo(e.at)}
             </span>
@@ -294,7 +298,7 @@ export function IntegrationHealth({ data }: { data: HealthData }) {
 }
 
 export function AiAlerts({ data }: { data: AlertsData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   return (
     <div>
       <div className="grid grid-cols-2 gap-3">
@@ -309,7 +313,11 @@ export function AiAlerts({ data }: { data: AlertsData }) {
         <ul className="mt-3">
           {data.items.map((a) => (
             <li key={a.id}>
-              <button className={linkRowCls} onClick={() => open(a.link)}>
+              <button
+                className={linkRowCls}
+                disabled={!canOpen(a.link)}
+                onClick={() => open(a.link)}
+              >
                 <SeverityPill
                   severity={(a.severity.charAt(0) + a.severity.slice(1).toLowerCase()) as Severity}
                 />
@@ -378,7 +386,7 @@ export function InclusionSnapshot({ data }: { data: InclusionSnapshotData }) {
 }
 
 export function RiskOverview({ data }: { data: RiskData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   const d = data.distribution;
   return (
     <div>
@@ -403,7 +411,11 @@ export function RiskOverview({ data }: { data: RiskData }) {
           <ul>
             {data.riskiest.map((r) => (
               <li key={r.participant_id}>
-                <button className={linkRowCls} onClick={() => open(r.link)}>
+                <button
+                  className={linkRowCls}
+                  disabled={!canOpen(r.link)}
+                  onClick={() => open(r.link)}
+                >
                   <span className="flex-1 font-semibold text-[#172033] dark:text-slate-100 truncate">
                     {r.participant_name}
                   </span>
@@ -500,13 +512,13 @@ export function ActivePipelines({ data }: { data: PipelinesData }) {
 }
 
 export function FailedIntegrations({ data }: { data: FailedIntegrationsData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   if (!data.items.length) return <Empty>No integration is in Failed state.</Empty>;
   return (
     <ul>
       {data.items.map((i) => (
         <li key={i.integration_id}>
-          <button className={linkRowCls} onClick={() => open(i.link)}>
+          <button className={linkRowCls} disabled={!canOpen(i.link)} onClick={() => open(i.link)}>
             <AlertTriangle className="h-4 w-4 text-[#DC3154] shrink-0 mt-0.5" />
             <span className="flex-1 min-w-0">
               <span className="block font-semibold text-[#172033] dark:text-slate-100 truncate">
@@ -594,7 +606,7 @@ export function SystemHealth({ data }: { data: SystemHealthData }) {
 }
 
 export function PendingMappings({ data }: { data: MappingsData }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   return (
     <div>
       <Stat
@@ -606,7 +618,11 @@ export function PendingMappings({ data }: { data: MappingsData }) {
         <ul className="mt-3">
           {data.items.map((m) => (
             <li key={m.id}>
-              <button className={linkRowCls} onClick={() => open(m.link)}>
+              <button
+                className={linkRowCls}
+                disabled={!canOpen(m.link)}
+                onClick={() => open(m.link)}
+              >
                 <span className="font-mono text-[11px] font-semibold text-[#168FA8] w-16 shrink-0">
                   {m.code}
                 </span>

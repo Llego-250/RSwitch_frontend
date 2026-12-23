@@ -1,3 +1,4 @@
+import { canOpenRoute } from "@/lib/routeAccess";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ function IntegrationCatalog() {
   const { role } = useRole();
   const canManage = hasCap(role, "integrations.manage");
   const canUpload = hasCap(role, "integrations.upload");
-  const canMap = hasCap(role, "mapping.view");
+  const canMap = canOpenRoute(role, "/mapping");
 
   const participants = useParticipants();
   const integrations = useIntegrations();

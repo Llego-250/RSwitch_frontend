@@ -1,3 +1,5 @@
+import { canOpenRoute } from "@/lib/routeAccess";
+import { useRole } from "@/context/RoleContext";
 // REQ-P360-008: pending items assigned to RSwitch or to the institution.
 import { ListChecks } from "lucide-react";
 import { SectionCard } from "@/components/AppShell";
@@ -16,6 +18,7 @@ const KIND_LABEL: Record<OutstandingAction["kind"], string> = {
 };
 
 function ActionList({ items, empty }: { items: OutstandingAction[]; empty: string }) {
+  const { role } = useRole();
   if (items.length === 0) return <Empty>{empty}</Empty>;
   return (
     <ul className="space-y-2">
@@ -30,7 +33,7 @@ function ActionList({ items, empty }: { items: OutstandingAction[]; empty: strin
         >
           <div className="flex items-start justify-between gap-2">
             <a
-              href={a.link}
+              href={canOpenRoute(role, a.link) ? a.link : undefined}
               className="font-semibold text-[#172033] dark:text-slate-100 hover:underline"
             >
               {a.title}

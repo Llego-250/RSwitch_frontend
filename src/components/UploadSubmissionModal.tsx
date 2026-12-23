@@ -1,3 +1,5 @@
+import { canOpenRoute } from "@/lib/routeAccess";
+import { useRole } from "@/context/RoleContext";
 // Manual Data Upload (SRS §8.2, §6.1 steps 2-4a, §6.4): Compliance or
 // Technical/Admin staff upload a file a participant sent offline. Reused by
 // the Integrations and Compliance pages.
@@ -62,6 +64,7 @@ function UploadForm({
   replacesSubmissionId: initialReplaces,
   onUploaded,
 }: UploadSubmissionModalProps) {
+  const { role } = useRole();
   const queryClient = useQueryClient();
   const participants = useParticipants();
   const [participantId, setParticipantId] = useState<number | undefined>(fixedParticipant);
@@ -208,9 +211,11 @@ function UploadForm({
                 : ""}
               . Pipeline job JOB-{result.job.id} is {result.job.status.toLowerCase()} to load it.
             </p>
-            <Link to="/pipelines" className="font-semibold text-[#168FA8] hover:underline">
-              Follow it in the Pipeline Monitor →
-            </Link>
+            {canOpenRoute(role, "/pipelines") && (
+              <Link to="/pipelines" className="font-semibold text-[#168FA8] hover:underline">
+                Follow it in the Pipeline Monitor →
+              </Link>
+            )}
           </div>
         ) : result && !result.ok ? (
           <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 p-4 space-y-2">
