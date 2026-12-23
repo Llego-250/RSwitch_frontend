@@ -3,12 +3,33 @@
 // straight into the address bar (REQ-AUTH-008/010); the sidebar uses the same
 // map so it only lists pages the role can open. The backend still enforces
 // every API call independently.
-import type { Action } from "@/lib/roles";
+import { hasCap, type Action, type Role } from "@/lib/roles";
+
+const extended = import.meta.env.VITE_FEATURE_EXTENDED === "true";
+const deferred = new Set(["ai", "inclusion", "governance", "mapping", "pipelines"]);
+
+// Router locations contain a pathname, while API links can include search and hash.
+function moduleName(pathname: string) {
+  const segment = pathname.split(/[?#]/, 1)[0].split("/").find(Boolean) ?? "";
+  try {
+    return decodeURIComponent(segment).toLowerCase();
+  } catch {
+    return segment.toLowerCase();
+  }
+}
+
+export function isRouteEnabled(pathname: string) {
+  return extended || !deferred.has(moduleName(pathname));
+}
+
+export function canOpenRoute(role: Role, link: string) {
+  return !!link && isRouteEnabled(link) && hasCap(role, requiredCap(link));
+}
 
 /** Pages reachable without signing in. */
 export const PUBLIC_PATHS = ["/login", "/reset-password", "/accept-invite"];
 
-// Longest prefix wins; anything unlisted only needs a signed-in user.
+// Match a complete top-level segment; anything unlisted only needs a signed-in user.
 const ROUTE_CAPS: [string, Action][] = [
   ["/integrations", "integrations.view"],
   ["/onboarding", "integrations.manage"],
@@ -31,8 +52,6 @@ export const isPublicPath = (pathname: string) =>
   PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 export function requiredCap(pathname: string): Action {
-  const match = ROUTE_CAPS.filter(
-    ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  ).sort((a, b) => b[0].length - a[0].length)[0];
-  return match ? match[1] : "dashboard.view";
+  const path = "/" + moduleName(pathname);
+  return ROUTE_CAPS.find(([prefix]) => path === prefix)?.[1] ?? "dashboard.view";
 }
