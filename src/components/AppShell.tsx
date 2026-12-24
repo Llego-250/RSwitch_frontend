@@ -1,3 +1,4 @@
+import { isRouteEnabled, canOpenRoute } from "@/lib/routeAccess";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useRole } from "@/context/RoleContext";
 import { useAuth } from "@/context/AuthContext";
@@ -63,7 +64,7 @@ type Item = {
 
 const CLUSTERS: { title: string; items: Item[] }[] = [
   {
-    title: "Connect & Ingest",
+    title: "Overview",
     items: [
       {
         label: "Dashboard",
@@ -72,6 +73,37 @@ const CLUSTERS: { title: string; items: Item[] }[] = [
         desc: "Role-aware KPIs and attention queue",
         cap: "dashboard.view",
       },
+    ],
+  },
+  {
+    title: "Compliance",
+    items: [
+      {
+        label: "Compliance",
+        to: "/compliance",
+        icon: FileCheck2,
+        desc: "Regulatory deadlines & incident tracking",
+        cap: "compliance.view",
+      },
+      {
+        label: "Participant 360",
+        to: "/participant-360",
+        icon: Users2,
+        desc: "Unified institution profile & risk data",
+        cap: "participant360.view",
+      },
+      {
+        label: "Reports",
+        to: "/reports",
+        icon: FileText,
+        desc: "Generate, download & schedule reports",
+        cap: "reports.view",
+      },
+    ],
+  },
+  {
+    title: "Participant Management",
+    items: [
       {
         label: "Integrations",
         to: "/integrations",
@@ -90,24 +122,17 @@ const CLUSTERS: { title: string; items: Item[] }[] = [
         ],
       },
       {
-        label: "Pipelines",
-        to: "/pipelines",
-        icon: Workflow,
-        desc: "Pipeline jobs, logs and reprocessing",
-        cap: "pipelines.view",
+        label: "Participant Onboarding",
+        to: "/onboarding",
+        icon: UserPlus,
+        desc: "Register a participant institution",
+        cap: "integrations.manage",
       },
     ],
   },
   {
-    title: "Govern & Comply",
+    title: "Extended",
     items: [
-      {
-        label: "Participant 360",
-        to: "/participant-360",
-        icon: Users2,
-        desc: "Unified institution profile & risk data",
-        cap: "participant360.view",
-      },
       {
         label: "Governance",
         to: "/governance",
@@ -115,18 +140,6 @@ const CLUSTERS: { title: string; items: Item[] }[] = [
         desc: "Committee documents, meetings & action items",
         cap: "governance.view",
       },
-      {
-        label: "Compliance",
-        to: "/compliance",
-        icon: FileCheck2,
-        desc: "Regulatory deadlines & incident tracking",
-        cap: "compliance.view",
-      },
-    ],
-  },
-  {
-    title: "Intelligence & Reports",
-    items: [
       {
         label: "AI Decision Support",
         to: "/ai",
@@ -142,11 +155,11 @@ const CLUSTERS: { title: string; items: Item[] }[] = [
         cap: "inclusion.view",
       },
       {
-        label: "Reports",
-        to: "/reports",
-        icon: FileText,
-        desc: "Generate, download & schedule reports",
-        cap: "reports.view",
+        label: "Pipelines",
+        to: "/pipelines",
+        icon: Workflow,
+        desc: "Pipeline jobs, logs and reprocessing",
+        cap: "pipelines.view",
       },
     ],
   },
@@ -159,13 +172,6 @@ const CLUSTERS: { title: string; items: Item[] }[] = [
         icon: Lock,
         desc: "Invitations, roles & account status",
         cap: "users.manage",
-      },
-      {
-        label: "Participant Onboarding",
-        to: "/onboarding",
-        icon: UserPlus,
-        desc: "Register a participant institution",
-        cap: "integrations.manage",
       },
       {
         label: "Audit Log",
@@ -233,7 +239,7 @@ export function AppShell({
 
   const [roleOpen, setRoleOpen] = useState(false);
 
-  const canSee = (i: Item) => hasCap(role, i.cap);
+  const canSee = (i: Item) => isRouteEnabled(i.to) && hasCap(role, i.cap);
   const org = useOrganization(isAuthenticated && !user?.mfaSetupRequired);
 
   // Every page renders inside AppShell, so this is the single auth gate.
@@ -349,7 +355,7 @@ export function AppShell({
   const openNotification = (n: { id: string; read: boolean; link: string }) => {
     if (!n.read) markRead(n.id);
     setNotifOpen(false);
-    if (n.link) navigate({ to: n.link });
+    if (canOpenRoute(role, n.link)) navigate({ to: n.link });
   };
 
   const toggleDarkMode = () => {
@@ -600,7 +606,7 @@ export function AppShell({
             <input
               type="text"
               readOnly
-              placeholder="Search portal modules, reports, governance... (Press ⌘K)"
+              placeholder="Search portal modules and reports... (Press ⌘K)"
               className={`w-full h-full pl-11 pr-16 rounded-full ${
                 isDark
                   ? "bg-slate-800/80 text-slate-200 placeholder:text-slate-400 border-slate-700"

@@ -1,3 +1,5 @@
+import { canOpenRoute } from "@/lib/routeAccess";
+import { useRole } from "@/context/RoleContext";
 // Role-aware dashboard (SRS §5.2 REQ-DASH-001..010, §15) — types and hooks
 // for /dashboard. The API decides which widgets the signed-in role sees and
 // computes every number; this module only carries filters and per-widget
@@ -368,9 +370,12 @@ export function fmtDuration(seconds: number): string {
 }
 
 /** In-app navigation to a link the API gave (path plus query string). */
-export function useOpenLink() {
+export function useDashboardLinks() {
   const router = useRouter();
-  return (link: string) => {
-    if (link) router.history.push(link);
+  const { role } = useRole();
+  const canOpen = (link: string) => canOpenRoute(role, link);
+  const open = (link: string) => {
+    if (canOpen(link)) router.history.push(link);
   };
+  return { open, canOpen };
 }

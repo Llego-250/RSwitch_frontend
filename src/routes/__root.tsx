@@ -12,7 +12,7 @@ import { AuthProvider, useAuth } from "../context/AuthContext";
 import { AccessDenied } from "@/components/AccessDenied";
 import { MfaSetupModal } from "@/components/MfaSetupModal";
 import { hasCap } from "@/lib/roles";
-import { isPublicPath, requiredCap } from "@/lib/routeAccess";
+import { isPublicPath, isRouteEnabled, requiredCap } from "@/lib/routeAccess";
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
@@ -79,7 +79,8 @@ function RouteGuard({ children }: { children: ReactNode }) {
   if (isPublicPath(pathname)) return <>{children}</>;
   if (!isAuthenticated || !user) return <Navigate to="/login" />;
   if (user.mfaSetupRequired) return <MfaEnrollment />;
-  if (!hasCap(user.role, requiredCap(pathname))) return <AccessDenied />;
+  if (!isRouteEnabled(pathname) || !hasCap(user.role, requiredCap(pathname)))
+    return <AccessDenied />;
   return <>{children}</>;
 }
 

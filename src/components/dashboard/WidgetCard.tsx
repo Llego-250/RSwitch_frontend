@@ -3,7 +3,7 @@
 // refetches only with the new settings, the page never navigates away.
 import type { ReactNode } from "react";
 import { ArrowUpRight, CalendarRange, Loader2 } from "lucide-react";
-import { useOpenLink, type OptionSet, type Widget } from "@/lib/dashboard";
+import { useDashboardLinks, type OptionSet, type Widget } from "@/lib/dashboard";
 
 const pickerCls =
   "h-7 pl-2 pr-6 rounded-lg bg-slate-50 dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[11px] font-semibold text-[#526174] dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[#168FA8]/40 cursor-pointer";
@@ -60,7 +60,7 @@ export function WidgetCard({
   children: ReactNode;
   className?: string;
 }) {
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   return (
     <section
       aria-labelledby={`w-${widget.key}`}
@@ -92,7 +92,7 @@ export function WidgetCard({
               onChange={(v) => onSetting("scope", v)}
             />
           )}
-          {widget.link && (
+          {canOpen(widget.link) && (
             <button
               onClick={() => open(widget.link)}
               aria-label={`Open ${widget.title}`}

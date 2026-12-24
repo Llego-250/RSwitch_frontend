@@ -7,7 +7,7 @@ import { ArrowUpRight, Bell, X } from "lucide-react";
 import { SeverityPill } from "@/components/compliance/ui";
 import { useAuth } from "@/context/AuthContext";
 import {
-  useOpenLink,
+  useDashboardLinks,
   useSessionState,
   timeAgo,
   type AttentionData,
@@ -28,7 +28,7 @@ export function AttentionQueue({
 }) {
   const who = useAuth().user?.email ?? "anonymous";
   const [dismissed, setDismissed] = useSessionState<string[]>(`rdip_dash_dismissed:${who}`, []);
-  const open = useOpenLink();
+  const { open, canOpen } = useDashboardLinks();
   const data = widget.data;
   const hidden = new Set(dismissed);
   const visible = data.items.filter((i) => !hidden.has(i.id));
@@ -78,6 +78,7 @@ export function AttentionQueue({
               </p>
               <div className="flex items-center gap-4 mt-2">
                 <button
+                  disabled={!canOpen(item.link)}
                   onClick={() => open(item.link)}
                   className="text-xs font-semibold text-[#168FA8] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
