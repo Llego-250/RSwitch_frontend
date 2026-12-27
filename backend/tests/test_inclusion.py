@@ -59,7 +59,7 @@ def client() -> TestClient:
 def auth(kind: str) -> dict:
     client()
     if kind not in _users:
-        role = {"compliance": UserRole.compliance, "business": UserRole.business, "technical": UserRole.technical}[kind]
+        role = {"compliance": UserRole.compliance, "management": UserRole.management, "technical": UserRole.technical}[kind]
         with Session(engine) as s:
             u = User(email=f"fin-{kind}-{uuid4().hex[:8]}@rswitch.rw", full_name=f"FIN test {kind}", role=role,
                      hashed_password=hash_password("Strong-Pass-2026!"))
@@ -124,7 +124,7 @@ def row(region=None, accounts=0, active=0, count=0, value=0, **extra) -> dict:
     return {"region": region, **r} if region else r
 
 
-def dash(kind: str = "business", **params) -> dict:
+def dash(kind: str = "management", **params) -> dict:
     r = client().get("/inclusion/dashboard", params=params, headers=auth(kind))
     assert r.status_code == 200, r.text
     return r.json()
@@ -190,7 +190,7 @@ def test_filters_by_type_region_and_period():
         assert metric(dash(kind, period_from=jan, period_to=feb, institution_type="SACCO"), "accounts")["value"] == 70
     for params, field in (({"period_from": "2026-13"}, "period_from"), ({"institution_type": "Bank"}, "institution_type"),
                           ({"region": "Atlantis"}, "region"), ({"period_from": "2020-05", "period_to": "2020-01"}, "period_from")):
-        r = client().get("/inclusion/dashboard", params=params, headers=auth("business"))
+        r = client().get("/inclusion/dashboard", params=params, headers=auth("management"))
         assert r.status_code == 422 and r.json()["detail"][0]["field"] == field, r.text
 
 
@@ -242,13 +242,13 @@ def test_metric_registry_drives_the_dashboard():
 
 # ---- REQ-FIN-008 / §14.4 export ------------------------------------------------------
 
-def test_export_excel_and_pdf_business_only():
+def test_export_excel_and_pdf_compliance_only():
     jan, feb, _, _ = scenario()
     params = {"period_from": jan, "period_to": feb}
-    for kind in ("compliance", "technical"):
+    for kind in ("management", "technical"):
         r = client().get("/inclusion/export", params={**params, "format": "xlsx"}, headers=auth(kind))
         assert r.status_code == 403
-    r = client().get("/inclusion/export", params={**params, "format": "xlsx"}, headers=auth("business"))
+    r = client().get("/inclusion/export", params={**params, "format": "xlsx"}, headers=auth("compliance"))
     assert r.status_code == 200, r.text
     sheet = load_workbook(io.BytesIO(r.content))["Financial inclusion"]
     rows = list(sheet.iter_rows(values_only=True))
@@ -262,13 +262,13 @@ def test_export_excel_and_pdf_business_only():
                for r in body)
     assert any(r[2].startswith("Access rate") and r[3] == "Not available — awaiting data" for r in body)
     assert all(r[4] for r in body)
-    pdf = client().get("/inclusion/export", params={**params, "format": "pdf"}, headers=auth("business"))
+    pdf = client().get("/inclusion/export", params={**params, "format": "pdf"}, headers=auth("compliance"))
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
     run_id = int(pdf.headers["X-Report-Run-Id"])
     with Session(engine) as s:
         run = s.get(ReportRun, run_id)
         assert run.report == "inclusion" and run.format == "pdf" and run.date_from == jan
-    r = client().get("/inclusion/export", params={"format": "csv"}, headers=auth("business"))
+    r = client().get("/inclusion/export", params={"format": "csv"}, headers=auth("compliance"))
     assert r.status_code == 422
 
 

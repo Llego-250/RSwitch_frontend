@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from sqlmodel import Session
 
-from tests.pipeline_support import BUSINESS, client, h, make_participant, run_module
+from tests.pipeline_support import MANAGEMENT, client, h, make_participant, run_module
 
 from app.db import engine
 from app.models.enums import SubmissionResult
@@ -77,7 +77,7 @@ def test_distribution_contract():
 
 def test_risk_score_endpoint_requires_auth_and_existing_participant():
     assert client().get("/participants/1/risk-score").status_code == 401
-    assert client().get("/participants/999999/risk-score", headers=h(BUSINESS)).status_code == 404
+    assert client().get("/participants/999999/risk-score", headers=h(MANAGEMENT)).status_code == 404
 
 
 if __name__ == "__main__":

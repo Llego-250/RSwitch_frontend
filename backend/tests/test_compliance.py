@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from tests.pipeline_support import (
-    BUSINESS,
+    MANAGEMENT,
     COMPLIANCE,
     GOOD_ROWS,
     TECHNICAL,
@@ -92,7 +92,7 @@ def review(submission_id: int, decision: str, *, email=COMPLIANCE, reason: str =
 
 
 def requirement(requirement_id: int) -> dict:
-    r = c().get(f"/compliance/requirements/{requirement_id}", headers=h(BUSINESS))
+    r = c().get(f"/compliance/requirements/{requirement_id}", headers=h(MANAGEMENT))
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -128,14 +128,14 @@ def test_due_date_must_be_future_and_manage_is_compliance_only():
     r = c().post("/compliance/requirements", headers=h(COMPLIANCE), json={"participant_id": participant["id"]})
     fields = {p["field"] for p in r.json()["detail"]}
     assert r.status_code == 422 and {"requirement_name", "regulatory_reference", "kind", "frequency", "due_date"} <= fields
-    assert create_requirement(participant["id"], template_id=template["id"], email=BUSINESS).status_code == 403
+    assert create_requirement(participant["id"], template_id=template["id"], email=MANAGEMENT).status_code == 403
     assert create_requirement(participant["id"], template_id=template["id"], email=TECHNICAL).status_code == 403
     r = create_requirement(participant["id"], template_id=template["id"])
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["submission_status"] == "Pending" and len(body["cycles"]) == 1 and body["regulatory_reference"] == "BNR Directive 07/2024"
     assert create_requirement(participant["id"], template_id=template["id"]).status_code == 409  # same name, still active
-    # Business and Technical view the register.
+    # Management and Technical view the register.
     rows = c().get(f"/compliance/requirements?participant_id={participant['id']}", headers=h(TECHNICAL)).json()
     assert [r["id"] for r in rows] == [body["id"]]
     # Edits: a new due date must be in the future too; deactivate keeps history.
@@ -144,7 +144,7 @@ def test_due_date_must_be_future_and_manage_is_compliance_only():
     new_due = today() + timedelta(days=20)
     r = c().put(f"/compliance/requirements/{body['id']}", headers=h(COMPLIANCE), json={"due_date": new_due.isoformat()})
     assert r.status_code == 200 and r.json()["due_date"] == new_due.isoformat() and len(r.json()["cycles"]) == 1
-    assert c().put(f"/compliance/requirements/{body['id']}", headers=h(BUSINESS), json={"requirement_name": "x"}).status_code == 403
+    assert c().put(f"/compliance/requirements/{body['id']}", headers=h(MANAGEMENT), json={"requirement_name": "x"}).status_code == 403
     r = c().post(f"/compliance/requirements/{body['id']}/deactivate", headers=h(COMPLIANCE))
     assert r.status_code == 200 and r.json()["active"] is False
 
@@ -164,8 +164,8 @@ def test_next_due_date_per_frequency():
 def test_full_lifecycle_with_illegal_transitions():
     participant, template, source, req = data_return()
     pid, rid = participant["id"], req["id"]
-    # Business can't upload; Technical can (compliance.upload).
-    assert upload(pid, rid, email=BUSINESS).status_code == 403
+    # Management can't upload; Technical can (compliance.upload).
+    assert upload(pid, rid, email=MANAGEMENT).status_code == 403
     r = c().post("/compliance/submissions", headers=h(COMPLIANCE), data={"participant_id": str(pid), "period": "2026-09"},
                  files={"file": ("r.csv", csv_bytes(GOOD_ROWS), "text/csv")})
     assert r.status_code == 422 and r.json()["detail"][0]["field"] == "requirement_id"
@@ -179,7 +179,7 @@ def test_full_lifecycle_with_illegal_transitions():
     assert review(failed["id"], "Under Review").status_code == 422  # only valid files are reviewed
     # §6.4 step 3: follow-up recorded → Pending Correction; a fresh request on a pending cycle is refused.
     cycle_id = requirement(rid)["cycle"]["id"]
-    assert c().post(f"/compliance/cycles/{cycle_id}/request-correction", headers=h(BUSINESS), json={}).status_code == 403
+    assert c().post(f"/compliance/cycles/{cycle_id}/request-correction", headers=h(MANAGEMENT), json={}).status_code == 403
     r = c().post(f"/compliance/cycles/{cycle_id}/request-correction", headers=h(COMPLIANCE), json={"note": "Called the bank"})
     assert r.status_code == 200 and r.json()["submission_status"] == "Pending Correction"
     # §6.4 6a: the corrected file fails again → Validation Failed again, chained.
@@ -193,14 +193,14 @@ def test_full_lifecycle_with_illegal_transitions():
     assert good["replaces_submission_id"] == again["id"] and good["status"] == "Submitted"
     detail = requirement(rid)
     assert detail["submission_status"] == "Submitted" and len(detail["cycles"][0]["items"]) == 3
-    queue = c().get(f"/compliance/review-queue?participant_id={pid}", headers=h(BUSINESS)).json()
+    queue = c().get(f"/compliance/review-queue?participant_id={pid}", headers=h(MANAGEMENT)).json()
     entry = next(e for e in queue["awaiting_review"] if e["item"]["id"] == good["id"])
     assert [x["id"] for x in entry["chain"]] == [again["id"], failed["id"]] and entry["chain"][0]["errors"]
 
     # §8.4: Submitted → Under Review → Approved | Rejected, nothing skipped.
     assert review(good["id"], "Approved").status_code == 409
     assert review(good["id"], "Rejected", reason=REASON).status_code == 409
-    assert review(good["id"], "Under Review", email=BUSINESS).status_code == 403
+    assert review(good["id"], "Under Review", email=MANAGEMENT).status_code == 403
     assert review(good["id"], "Under Review", email=TECHNICAL).status_code == 403
     assert review(good["id"], "Maybe").status_code == 422
     r = review(good["id"], "Under Review")
@@ -280,7 +280,7 @@ def test_document_requirement_review():
     assert r.status_code == 200
     detail = r.json()["requirement"]
     assert detail["cycles"][1]["status"] == "Approved" and detail["cycles"][0]["status"] == "Pending"
-    rows = c().get(f"/compliance/documents?participant_id={participant['id']}", headers=h(BUSINESS)).json()
+    rows = c().get(f"/compliance/documents?participant_id={participant['id']}", headers=h(MANAGEMENT)).json()
     row = next(x for x in rows if x["doc_type_id"] == doc_type.id)
     assert row["document"]["id"] == doc["id"] and row["expiry_status"] == "On File" and row["requirement"]["id"] == req["id"]
 
@@ -315,7 +315,7 @@ def test_overdue_rules():
     assert requirement(rid)["submission_status"] == "Overdue"
     detail = review(late["id"], "Approved").json()["requirement"]
     assert detail["cycles"][1]["status"] == "Approved" and detail["cycles"][1]["on_time"] is False
-    overdue = c().get("/compliance/calendar", headers=h(BUSINESS)).json()["overdue"]
+    overdue = c().get("/compliance/calendar", headers=h(MANAGEMENT)).json()["overdue"]
     assert cycle_id not in [o["cycle_id"] for o in overdue]
 
 
@@ -424,8 +424,10 @@ def test_overdue_escalates_to_senior_compliance():
 def test_incident_workflow_and_permissions():
     participant = make_participant()
     body = {"participant_id": participant["id"], "description": "Settlement file delivered after cut-off", "severity": "High",
-            "incident_date": today().isoformat(), "owner_id": uid(BUSINESS)}
-    assert c().post("/compliance/incidents", headers=h(BUSINESS), json=body).status_code == 403
+            "incident_date": today().isoformat(), "owner_id": uid(TECHNICAL)}
+    read_only = c().post("/compliance/incidents", headers=h(COMPLIANCE), json={**body, "owner_id": uid(MANAGEMENT)})
+    assert read_only.status_code == 422 and read_only.json()["detail"][0]["field"] == "owner_id"
+    assert c().post("/compliance/incidents", headers=h(MANAGEMENT), json=body).status_code == 403
     assert c().post("/compliance/incidents", headers=h(TECHNICAL), json=body).status_code == 403
     r = c().post("/compliance/incidents", headers=h(COMPLIANCE), json={**body, "severity": "Severe", "incident_date": "2999-01-01"})
     assert r.status_code == 422 and {p["field"] for p in r.json()["detail"]} >= {"incident_date"}
@@ -433,23 +435,24 @@ def test_incident_workflow_and_permissions():
     assert r.status_code == 201, r.text
     inc = r.json()
     iid = inc["id"]
-    assert inc["status"] == "Open" and inc["owner"]["id"] == uid(BUSINESS) and inc["raised_by"]["id"] == uid(COMPLIANCE)
-    assert inc["assignee"] == "Business Analyst" and inc["ref"].startswith("INC-")
+    assert inc["status"] == "Open" and inc["owner"]["id"] == uid(TECHNICAL) and inc["raised_by"]["id"] == uid(COMPLIANCE)
+    assert inc["assignee"] == inc["owner"]["name"] and inc["ref"].startswith("INC-")
     # §13 incident created → assigned owner, email + in-app.
-    assert notified(BUSINESS, f"incident_created:{iid}:{uid(BUSINESS)}") == 1
-    assert emailed(BUSINESS, f"incident_created:{iid}:{uid(BUSINESS)}") == 1
+    assert notified(TECHNICAL, f"incident_created:{iid}:{uid(TECHNICAL)}") == 1
+    assert emailed(TECHNICAL, f"incident_created:{iid}:{uid(TECHNICAL)}") == 1
     url = f"/compliance/incidents/{iid}"
     action = {"description": "Agree a new delivery schedule", "owner_id": uid(TECHNICAL), "due_date": (today() + timedelta(days=3)).isoformat()}
     # Remediation can't start before the owner acknowledges (§6.2 order).
     assert c().post(f"{url}/actions", headers=h(COMPLIANCE), json=action).status_code == 409
-    # Only the assigned owner acknowledges; Business can't edit.
+    # Only the assigned owner acknowledges; owners can't edit.
     assert c().put(url, headers=h(COMPLIANCE), json={"status": "Under Investigation"}).status_code == 403
-    assert c().put(url, headers=h(BUSINESS), json={"description": "changed"}).status_code == 403
+    assert c().put(url, headers=h(TECHNICAL), json={"description": "changed"}).status_code == 403
     assert c().put(url, headers=h(COMPLIANCE), json={"status": "Resolved"}).status_code == 409
-    r = c().put(url, headers=h(BUSINESS), json={"status": "Under Investigation"})
+    assert c().put(url, headers=h(MANAGEMENT), json={"status": "Under Investigation"}).status_code == 403
+    r = c().put(url, headers=h(TECHNICAL), json={"status": "Under Investigation"})
     assert r.status_code == 200 and r.json()["status"] == "Under Investigation" and r.json()["acknowledged_at"]
     # Compliance adds remediation action items → Remediation In Progress.
-    assert c().post(f"{url}/actions", headers=h(BUSINESS), json=action).status_code == 403
+    assert c().post(f"{url}/actions", headers=h(MANAGEMENT), json=action).status_code == 403
     r = c().post(f"{url}/actions", headers=h(COMPLIANCE), json={**action, "due_date": (today() - timedelta(days=1)).isoformat()})
     assert r.status_code == 422 and r.json()["detail"][0]["field"] == "due_date"
     r = c().post(f"{url}/actions", headers=h(COMPLIANCE), json=action)
@@ -457,7 +460,7 @@ def test_incident_workflow_and_permissions():
     action_id = r.json()["actions"][0]["id"]
     # Resolving needs every action complete; only the action's owner completes it.
     assert c().put(url, headers=h(COMPLIANCE), json={"status": "Resolved", "resolution_summary": "Fixed"}).status_code == 409
-    assert c().post(f"{url}/actions/{action_id}/complete", headers=h(BUSINESS), json={}).status_code == 403
+    assert c().post(f"{url}/actions/{action_id}/complete", headers=h(MANAGEMENT), json={}).status_code == 403
     assert c().post(f"{url}/actions/{action_id}/complete", headers=h(COMPLIANCE), json={}).status_code == 403
     r = c().post(f"{url}/actions/{action_id}/complete", headers=h(TECHNICAL), json={"note": "Schedule agreed"})
     assert r.status_code == 200 and r.json()["actions"][0]["status"] == "Completed"
@@ -470,7 +473,7 @@ def test_incident_workflow_and_permissions():
     assert r.status_code == 200 and r.json()["status"] == "Closed" and r.json()["closed_at"]
     assert c().put(url, headers=h(COMPLIANCE), json={"severity": "Low"}).status_code == 409  # read-only
     assert c().put(url, headers=h(COMPLIANCE), json={"status": "Open"}).status_code == 409
-    rows = c().get(f"/compliance/reports/incidents?participant_id={participant['id']}", headers=h(BUSINESS)).json()
+    rows = c().get(f"/compliance/reports/incidents?participant_id={participant['id']}", headers=h(MANAGEMENT)).json()
     assert rows[0]["status"] == "Closed" and rows[0]["resolution_summary"].startswith("New schedule")
     assert set(rows[0]) >= {"ref", "participant_name", "severity", "description", "raised_at", "status", "resolved_at", "resolution_summary"}
 
@@ -498,7 +501,7 @@ def test_remediation_overdue_escalates_to_senior_compliance():
     assert notified(COMPLIANCE, key) == 0  # seniors only
     detail = c().get(url, headers=h(TECHNICAL)).json()
     assert detail["actions"][0]["status"] == "Overdue" and detail["actions"][0]["can_complete"] is True
-    assert c().get("/compliance/dashboard", headers=h(BUSINESS)).json()["overdue_action_items"]["incident_remediation"] >= 1
+    assert c().get("/compliance/dashboard", headers=h(MANAGEMENT)).json()["overdue_action_items"]["incident_remediation"] >= 1
 
 
 # ---- rates, history, dashboard, reports (REQ-COMP-008/009, §14.1, §15.1) -----------
@@ -531,7 +534,7 @@ def test_failure_and_adherence_rates_and_history():
     with Session(engine) as s:
         adherence = svc.adherence_rate(s, pid, 12)
     assert adherence == {**adherence, "on_time": 1, "total": 2, "rate_pct": 50.0}
-    out = c().get(f"/compliance/participants/{pid}", headers=h(BUSINESS)).json()
+    out = c().get(f"/compliance/participants/{pid}", headers=h(MANAGEMENT)).json()
     assert out["failure_rate"]["rate_pct"] == 66.7 and out["adherence"]["rate_pct"] == 50.0
     assert out["summary"]["overdue"] == 1 and out["overdue"][0]["cycle_id"] == nxt
     assert {"requirements", "upcoming_deadlines", "overdue", "documents"} <= set(out)
@@ -542,7 +545,7 @@ def test_failure_and_adherence_rates_and_history():
     assert [e["at"] for e in events] == sorted(e["at"] for e in events)
     corrections = [e for e in events if e["type"] == "submission_received" and e["replaces_id"]]
     assert corrections  # the correction chain is visible in the history
-    rates = c().get("/compliance/failure-rates", headers=h(BUSINESS)).json()
+    rates = c().get("/compliance/failure-rates", headers=h(MANAGEMENT)).json()
     assert next(r for r in rates if r["participant_id"] == pid)["failure"]["rate_pct"] == 66.7
 
 
@@ -561,7 +564,7 @@ def test_dashboard_summary_and_report_rows_shape():
     cal = c().get("/compliance/calendar", headers=h(TECHNICAL)).json()
     assert (date.fromisoformat(cal["end"]) - date.fromisoformat(cal["start"])).days == 90
     assert all(o["status"] == "Overdue" for o in cal["overdue"])
-    rows = c().get("/compliance/reports/summary?status=Overdue", headers=h(BUSINESS)).json()
+    rows = c().get("/compliance/reports/summary?status=Overdue", headers=h(MANAGEMENT)).json()
     assert rows and all(r["status"] == "Overdue" for r in rows)
     assert set(rows[0]) >= {"participant_name", "requirement_name", "due_date", "submission_date", "status", "reviewer", "rejection_reason"}
     with Session(engine) as s:
@@ -572,20 +575,20 @@ def test_dashboard_summary_and_report_rows_shape():
 
 def test_issues_api_backward_compatible():
     participant = make_participant()
-    old = {"participant_id": participant["id"], "description": "Legacy client issue", "severity": "Medium", "assignee": "Business Analyst"}
-    assert c().post("/issues", headers=h(BUSINESS), json=old).status_code == 403
+    old = {"participant_id": participant["id"], "description": "Legacy client issue", "severity": "Medium", "assignee": TECHNICAL}
+    assert c().post("/issues", headers=h(MANAGEMENT), json=old).status_code == 403
     r = c().post("/issues", headers=h(COMPLIANCE), json=old)
     assert r.status_code == 201, r.text
     issue = r.json()
-    assert issue["status"] == "Open" and issue["owner"]["id"] == uid(BUSINESS)
+    assert issue["status"] == "Open" and issue["owner"]["id"] == uid(TECHNICAL)
     rows = c().get("/issues", headers=h(TECHNICAL)).json()
     statuses = {"Open", "Under Investigation", "Remediation In Progress", "Resolved", "Closed"}
     for row in rows:
         assert {"id", "participant_id", "description", "severity", "assignee", "status", "due_date", "notes", "created_at"} <= set(row)
         assert row["status"] in statuses
-    r = c().patch(f"/issues/{issue['id']}", headers=h(BUSINESS), json={"status": "Under Investigation"})
+    r = c().patch(f"/issues/{issue['id']}", headers=h(TECHNICAL), json={"status": "Under Investigation"})
     assert r.status_code == 200 and r.json()["status"] == "Under Investigation"
-    assert issue["id"] in [i["id"] for i in c().get("/issues/mine", headers=h(BUSINESS)).json()]
+    assert issue["id"] in [i["id"] for i in c().get("/issues/mine", headers=h(TECHNICAL)).json()]
 
 
 def test_upgrade_converts_legacy_rows():

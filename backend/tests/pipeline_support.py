@@ -33,7 +33,7 @@ from app.models.user import User  # noqa: E402
 
 TECHNICAL = "admin@rswitch.rw"
 COMPLIANCE = "compliance@rswitch.rw"
-BUSINESS = "business@rswitch.rw"
+MANAGEMENT = "management@rswitch.rw"
 
 COLUMNS = [("transaction_id", "string", True), ("transaction_date", "date", True), ("amount", "number", True),
            ("channel", "string", False)]
@@ -54,7 +54,7 @@ def client() -> TestClient:
             scheduler.shutdown(wait=True)
         with Session(engine) as session:
             for email, name, role in ((COMPLIANCE, "Compliance Officer", UserRole.compliance),
-                                      (BUSINESS, "Business Analyst", UserRole.business)):
+                                      (MANAGEMENT, "Management Viewer", UserRole.management)):
                 if not session.exec(select(User).where(User.email == email)).first():
                     session.add(User(email=email, full_name=name, role=role, hashed_password=hash_password("Rdip-Demo-2026!")))
             session.commit()

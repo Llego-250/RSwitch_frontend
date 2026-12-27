@@ -17,7 +17,7 @@ from uuid import uuid4
 from openpyxl import load_workbook
 from sqlmodel import Session, select
 
-from tests.pipeline_support import BUSINESS, COMPLIANCE, TECHNICAL, client, h, make_participant, run_module
+from tests.pipeline_support import MANAGEMENT, COMPLIANCE, TECHNICAL, client, h, make_participant, run_module
 
 from app.core.security import hash_password  # noqa: E402
 from app.db import engine  # noqa: E402
@@ -27,10 +27,12 @@ from app.models.issue import Issue  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.services import compliance, inclusion, reporting, risk  # noqa: E402
 
-ROLES = {"Compliance": COMPLIANCE, "Business": BUSINESS, "Technical / Admin": TECHNICAL}
-C, B, T = "Compliance", "Business", "Technical / Admin"
+ROLES = {"Compliance": COMPLIANCE, "Management": MANAGEMENT, "Technical / Admin": TECHNICAL}
+C, M, T = "Compliance", "Management", "Technical / Admin"
 
 COLUMNS = {
+    "network_compliance": ["Participant", "Type", "Required", "Valid", "Expiring within 60 days", "Expired", "Missing",
+                           "Awaiting review", "Compliance rate", "Open incidents"],
     "compliance_summary": ["Participant name", "Requirement name", "Due date", "Submission date", "Status", "Reviewer",
                            "Rejection reason"],
     "integration_health": ["Participant", "Source", "Status", "Last sync date", "Records transferred", "Error count",
@@ -43,10 +45,11 @@ COLUMNS = {
     "governance_action_items": ["Committee", "Action item", "Owner", "Due date", "Status", "Meeting", "Days overdue"],
 }
 # §14 per-report permissions (generate ⊂ view).
-GENERATE = {"compliance_summary": {C}, "integration_health": {T}, "participant_performance": {C, B}, "inclusion": {B},
+GENERATE = {"compliance_summary": {C}, "integration_health": {T}, "participant_performance": {C}, "inclusion": {C},
+            "network_compliance": {C},
             "incidents": {C}, "governance_action_items": {C}}
-VIEW = {"compliance_summary": {C, B}, "integration_health": {C, B, T}, "participant_performance": {C, B},
-        "inclusion": {B, C}, "incidents": {C}, "governance_action_items": {C, B, T}}
+VIEW = {"compliance_summary": {C, M}, "integration_health": {C, M, T}, "participant_performance": {C, M},
+        "inclusion": {C, M}, "incidents": {C, M}, "governance_action_items": {C, M, T}, "network_compliance": {C, M, T}}
 GENERATOR = {k: ROLES[sorted(v)[0]] for k, v in GENERATE.items()}
 
 
@@ -80,13 +83,14 @@ def records(run: dict) -> list[dict]:
 
 # ---- REQ-RPT-001 / REQ-RPT-002 / §14: catalogue, columns, filters -----------------------------
 
-def test_catalogue_has_the_six_report_types_with_section_14_columns():
+def test_catalogue_has_every_report_type_with_its_columns():
     d = c().get("/reports/types", headers=h(COMPLIANCE)).json()
     names = {t["key"]: t["name"] for t in d["types"]}
-    assert names == {"compliance_summary": "Compliance Summary", "integration_health": "Integration Health",
+    assert names == {"participant_audit_pack": "Participant Audit Pack",
+                     "network_compliance": "Network Compliance & Expiry Summary", "compliance_summary": "Compliance Summary", "integration_health": "Integration Health",
                      "participant_performance": "Participant Performance", "inclusion": "Financial Inclusion",
                      "incidents": "Incident Report", "governance_action_items": "Governance Action Items"}
-    for t in d["types"]:
+    for t in (t for t in d["types"] if t["key"] in COLUMNS):
         assert t["columns"] == COLUMNS[t["key"]], t["key"]
         assert set(t["formats"]) == {"pdf", "xlsx", "csv"}
     filters = {t["key"]: set(t["filters"]) for t in d["types"]}
@@ -187,7 +191,7 @@ def test_catalogue_flags_follow_section_14_including_technical_integration_healt
         for key in COLUMNS:
             assert types[key]["can_generate"] == (role in GENERATE[key]), (role, key)
             assert types[key]["can_view"] == (role in VIEW[key]), (role, key)
-    # §14.2 overrides §12.1 here — but scheduling stays Compliance/Business (§12.1, REQ-RPT-005).
+    # §14.2 overrides §12.1 here — but scheduling stays with Compliance (REQ-RPT-005).
     tech = {t["key"]: t for t in c().get("/reports/types", headers=h(TECHNICAL)).json()["types"]}
     assert tech["integration_health"]["can_generate"] and not tech["integration_health"]["can_schedule"]
 
@@ -200,7 +204,7 @@ def test_history_lists_name_type_date_author_and_download_link():
     assert row["name"] and row["report_name"] == "Incident Report" and row["generated_at"]
     assert row["generated_by"] == "Compliance Officer" or row["generated_by"]
     assert row["download_url"] == f"/reports/{run['id']}/download" and row["mine"] is True
-    mine = c().get("/reports?mine=true", headers=h(BUSINESS)).json()
+    mine = c().get("/reports?mine=true", headers=h(MANAGEMENT)).json()
     assert all(r["mine"] for r in mine)
     only = c().get("/reports?report=incidents", headers=h(COMPLIANCE)).json()
     assert only and all(r["report_type"] == "incidents" for r in only)
@@ -345,17 +349,17 @@ def test_templates_create_list_apply_delete():
     assert r.status_code == 201, r.text
     template = r.json()
     assert c().post("/reports/templates", headers=h(COMPLIANCE), json=body).status_code == 409
-    assert c().post("/reports/templates", headers=h(BUSINESS), json={**body, "report": "incidents"}).status_code == 403
+    assert c().post("/reports/templates", headers=h(MANAGEMENT), json={**body, "report": "incidents"}).status_code == 403
     assert c().post("/reports/templates", headers=h(COMPLIANCE), json={**body, "name": "x", "filters": {"status": "Nope"}}).status_code == 422
     assert any(t["id"] == template["id"] for t in c().get("/reports/templates", headers=h(COMPLIANCE)).json())
-    # Shared, but Business can't generate Compliance Summary, so it isn't offered.
-    assert all(t["id"] != template["id"] for t in c().get("/reports/templates", headers=h(BUSINESS)).json())
+    # Shared, but Management generates nothing, so it isn't offered.
+    assert all(t["id"] != template["id"] for t in c().get("/reports/templates", headers=h(MANAGEMENT)).json())
     # Apply: generating from the template uses its filters.
     r = generate("compliance_summary", COMPLIANCE, template_id=template["id"])
     run = c().get(f"/reports/{r.json()['id']}", headers=h(COMPLIANCE)).json()
     assert run["filters"] == {"status": "Overdue", "institution_type": "Commercial Bank"}
     assert all(r_["Status"] == "Overdue" for r_ in records(run))
-    private = c().post("/reports/templates", headers=h(BUSINESS), json={**body, "report": "participant_performance",
+    private = c().post("/reports/templates", headers=h(TECHNICAL), json={**body, "report": "integration_health",
                                                                          "filters": {"risk_level": "High"}, "shared": False}).json()
     assert all(t["id"] != private["id"] for t in c().get("/reports/templates", headers=h(COMPLIANCE)).json())
     assert c().delete(f"/reports/templates/{private['id']}", headers=h(COMPLIANCE)).status_code == 404
@@ -375,14 +379,15 @@ def test_schedule_create_list_cancel():
     s_ = r.json()
     assert s_["active"] and s_["next_run_at"] and s_["frequency"] == "Daily"
     for freq in ("Weekly", "Monthly"):
-        assert schedule(BUSINESS, "participant_performance", frequency=freq).status_code == 201
+        assert schedule(COMPLIANCE, "participant_performance", frequency=freq).status_code == 201
     assert schedule(TECHNICAL, "integration_health").status_code == 403  # §12.1 Schedule ✗ for Technical
-    assert schedule(BUSINESS, "incidents").status_code == 403  # §14.5: Compliance only
+    assert schedule(MANAGEMENT, "incidents").status_code == 403  # Management is read-only
     assert schedule(COMPLIANCE, frequency="Hourly").status_code == 422
     assert schedule(COMPLIANCE, start_date="2020-01-01").status_code == 422
     assert any(x["id"] == s_["id"] for x in c().get("/reports/schedules", headers=h(COMPLIANCE)).json())
-    assert all(x["id"] != s_["id"] for x in c().get("/reports/schedules", headers=h(BUSINESS)).json())
-    assert c().delete(f"/reports/schedules/{s_['id']}", headers=h(BUSINESS)).status_code == 404
+    assert all(x["id"] != s_["id"] for x in c().get("/reports/schedules", headers=h(MANAGEMENT)).json())
+    assert c().delete(f"/reports/schedules/{s_['id']}", headers=h(MANAGEMENT)).status_code == 403
+    assert c().delete(f"/reports/schedules/{s_['id']}", headers=h(TECHNICAL)).status_code == 404
     r = c().delete(f"/reports/schedules/{s_['id']}", headers=h(COMPLIANCE))
     assert r.status_code == 200 and r.json()["active"] is False and r.json()["cancelled_at"]
     assert all(x["id"] != s_["id"] for x in c().get("/reports/schedules", headers=h(COMPLIANCE)).json())
@@ -421,7 +426,7 @@ def test_due_schedule_is_generated_once_and_emailed_to_requester_with_attachment
 def test_schedule_stops_when_requester_loses_permission():
     email = f"rpt-{uuid4().hex[:6]}@rswitch.rw"
     with Session(engine) as s:
-        s.add(User(email=email, full_name="Report Tester", role=UserRole.business, hashed_password=hash_password("Strong-Pass-2026!")))
+        s.add(User(email=email, full_name="Report Tester", role=UserRole.compliance, hashed_password=hash_password("Strong-Pass-2026!")))
         s.commit()
     s_ = schedule(email, "participant_performance").json()
     with Session(engine) as s:
@@ -445,11 +450,71 @@ def test_monthly_slots_keep_their_day():
     assert reporting.slot_after(start, "Daily", datetime(2026, 3, 10, 12, 0)) == datetime(2026, 3, 11, 4, 0)
 
 
+# ---- Option 1 audit reports ---------------------------------------------------------------------------
+
+def test_audit_pack_has_every_section_for_one_institution():
+    participant = make_participant()
+    run = completed("participant_audit_pack", COMPLIANCE, filters={"participant_id": participant["id"]})
+    book = load_workbook(io.BytesIO(c().get(run["download_url"], headers=h(COMPLIANCE)).content))
+    assert {"Report", "Institution profile", "Compliance obligations", "Incidents", "Remediation actions",
+            "Compliance history", "Notes", "Audit log integrity", "About"} <= set(book.sheetnames)
+    integrity = dict(book["Audit log integrity"].iter_rows(min_row=2, values_only=True))
+    assert integrity["Audit log chain"] == "Verified"
+    assert dict(book["Institution profile"].iter_rows(min_row=2, values_only=True))["Institution"].startswith(participant["name"])
+    pdf = completed("participant_audit_pack", COMPLIANCE, "pdf", {"participant_id": participant["id"]})
+    assert c().get(pdf["download_url"], headers=h(MANAGEMENT)).content.startswith(b"%PDF")
+
+
+def test_audit_pack_keeps_old_incidents_that_are_still_unresolved():
+    pid = make_participant()["id"]
+    old = datetime.utcnow() - timedelta(days=800)
+    with Session(engine) as s:
+        for status in (IssueStatus.open, IssueStatus.closed):
+            s.add(Issue(participant_id=pid, description=f"Old {status.value}", severity=IssueSeverity.high, status=status,
+                        created_at=old))
+        s.commit()
+    run = completed("participant_audit_pack", COMPLIANCE, filters={"participant_id": pid})
+    book = load_workbook(io.BytesIO(c().get(run["download_url"], headers=h(COMPLIANCE)).content))
+    assert [row[2] for row in book["Incidents"].iter_rows(min_row=2, values_only=True)] == ["Old Open"]
+
+
+def test_audit_pack_needs_an_institution_and_has_no_csv():
+    missing = generate("participant_audit_pack", COMPLIANCE)
+    assert missing.status_code == 422 and missing.json()["detail"][0]["field"] == "filters.participant_id"
+    pid = make_participant()["id"]
+    assert generate("participant_audit_pack", COMPLIANCE, "csv", {"participant_id": pid}).status_code == 422
+    for email in (MANAGEMENT, TECHNICAL):
+        assert generate("participant_audit_pack", email, "pdf", {"participant_id": pid}).status_code == 403
+
+
+def test_network_compliance_agrees_with_the_documents_page():
+    rows = {r["Participant"]: r for r in records(completed("network_compliance", COMPLIANCE))}
+    with Session(engine) as s:
+        documents = compliance.document_rows(s)
+    for name, row in rows.items():
+        mine = [d["expiry_status"] for d in documents if d["participant_name"] == name]
+        assert row["Required"] == len(mine) == row["Valid"] + row["Expired"] + row["Missing"], name
+        assert row["Expiring within 60 days"] == mine.count("Expiring Soon"), name
+        assert row["Compliance rate"] == round(row["Valid"] / len(mine) * 100, 1), name
+
+
+def test_spreadsheet_formulas_are_neutralised():
+    participant = make_participant()
+    with Session(engine) as s:
+        s.add(Issue(participant_id=participant["id"], description='=HYPERLINK("http://evil")', severity=IssueSeverity.low,
+                    status=IssueStatus.open))
+        s.commit()
+    filters = {"participant_id": participant["id"]}
+    assert records(completed("incidents", COMPLIANCE, filters=filters))[0]["Description"].startswith("'=")
+    run = completed("incidents", COMPLIANCE, "csv", filters)
+    assert "'=HYPERLINK" in c().get(run["download_url"], headers=h(COMPLIANCE)).text
+
+
 # ---- other endpoints ------------------------------------------------------------------------------------
 
 def test_summaries_used_elsewhere_still_work():
     for path in ("/reports/overview", "/reports/trends?months=3", "/reports/inclusion"):
-        assert c().get(path, headers=h(BUSINESS)).status_code == 200, path
+        assert c().get(path, headers=h(MANAGEMENT)).status_code == 200, path
 
 
 def test_reports_require_sign_in():

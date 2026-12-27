@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlmodel import Session, select
 
 from tests.pipeline_support import (
-    BUSINESS,
+    MANAGEMENT,
     COMPLIANCE,
     GOOD_ROWS,
     TECHNICAL,
@@ -140,13 +140,13 @@ def test_resubmission_chain_keeps_failed_attempt():
     assert r2.status_code == 201, r2.text
     corrected = r2.json()["submission"]
     assert corrected["replaces_submission_id"] == failed_id and corrected["status"] == "Submitted"
-    history = client().get(f"/participants/{participant['id']}/submissions", headers=h(BUSINESS)).json()
+    history = client().get(f"/participants/{participant['id']}/submissions", headers=h(MANAGEMENT)).json()
     by_id = {s["id"]: s for s in history}
     assert by_id[failed_id]["status"] == "Validation Failed" and by_id[failed_id]["replaced_by_id"] == corrected["id"]
     assert by_id[corrected["id"]]["records_received"] == 3
     job = wait_job(r2.json()["job"]["id"])
     assert job["status"] == "Completed"
-    out = client().get(f"/integrations/{source['id']}", headers=h(BUSINESS)).json()
+    out = client().get(f"/integrations/{source['id']}", headers=h(MANAGEMENT)).json()
     assert out["status"] == "Healthy" and out["last_success_at"]
     assert out["last_submission"]["records_received"] == 3 and out["last_submission"]["error_count"] == 0
     # Explicitly correcting a submission that passed is refused.
@@ -172,7 +172,7 @@ def test_upload_validates_against_requirement_template():
     r = upload(participant["id"], "x.csv", b"reference,value\nA,1\nB,2", requirement_id=req_id)
     assert r.status_code == 201, r.text
     assert r.json()["submission"]["requirement_id"] == req_id
-    assert client().get(f"/submissions/requirements?participant_id={participant['id']}", headers=h(BUSINESS)).status_code == 403
+    assert client().get(f"/submissions/requirements?participant_id={participant['id']}", headers=h(MANAGEMENT)).status_code == 403
 
 
 def test_upload_only_to_manual_sources():
@@ -194,14 +194,14 @@ def test_credentials_encrypted_and_never_returned():
     assert source["status"] == "Pending" and source["configured"]
     assert source["credentials_masked"]["api_key"].endswith(secret[-4:]) and secret not in json.dumps(source)
     assert url not in json.dumps(source) and source["endpoint_url_masked"]
-    listing = client().get(f"/integrations?participant_id={participant['id']}", headers=h(BUSINESS)).text
+    listing = client().get(f"/integrations?participant_id={participant['id']}", headers=h(MANAGEMENT)).text
     assert secret not in listing and url not in listing
     with Session(engine) as s:
         row = s.get(Integration, source["id"])
         assert secret not in row.credentials_encrypted and url not in row.endpoint_url_encrypted
         assert pipeline_runner.credentials(row) == {"api_key": secret}
     # The API-mode schedule became a scheduled pipeline (REQ-INTG-002b).
-    configs = client().get("/pipelines/configs", headers=h(BUSINESS)).json()
+    configs = client().get("/pipelines/configs", headers=h(MANAGEMENT)).json()
     assert any(c["integration_id"] == source["id"] and c["schedule_cron"] == "0 2 * * *" and c["next_run_at"] for c in configs)
     # Updating other fields keeps the stored credentials.
     r = client().put(f"/integrations/{source['id']}", json={"source_name": "Core Banking"}, headers=h(TECHNICAL))
@@ -226,10 +226,10 @@ def test_integration_validation_and_not_configured():
     assert dup.status_code == 422
 
 
-def test_manage_endpoints_forbidden_for_business_and_compliance():
+def test_manage_endpoints_forbidden_for_management_and_compliance():
     participant, template, source = setup_manual()
     c = client()
-    for email in (BUSINESS, COMPLIANCE):
+    for email in (MANAGEMENT, COMPLIANCE):
         assert c.post("/integrations", json={"participant_id": participant["id"], "source_name": "X"}, headers=h(email)).status_code == 403
         assert c.put(f"/integrations/{source['id']}", json={"paused": True}, headers=h(email)).status_code == 403
         assert c.post(f"/integrations/{source['id']}/sync", headers=h(email)).status_code == 403
@@ -238,8 +238,8 @@ def test_manage_endpoints_forbidden_for_business_and_compliance():
         r = c.post("/templates", json={"participant_id": participant["id"], "name": "X"}, headers=h(email))
         assert r.status_code == 403
         assert r.json()["detail"] == "You do not have permission to perform this action."
-    assert upload(participant["id"], "a.csv", csv_bytes(GOOD_ROWS), email=BUSINESS).status_code == 403
-    assert c.get("/integrations", headers=h(BUSINESS)).status_code == 200
+    assert upload(participant["id"], "a.csv", csv_bytes(GOOD_ROWS), email=MANAGEMENT).status_code == 403
+    assert c.get("/integrations", headers=h(MANAGEMENT)).status_code == 200
 
 
 def test_participant_create_update_rules():
@@ -256,7 +256,7 @@ def test_participant_create_update_rules():
     r = c.put(f"/participants/{p['id']}", json={"status": "Suspended", "expected_frequency_days": 7}, headers=h(TECHNICAL))
     assert r.status_code == 200 and r.json()["status"] == "Suspended" and not r.json()["is_active"]
     assert c.put(f"/participants/{p['id']}", json={"type": "Bank"}, headers=h(TECHNICAL)).status_code == 422
-    listed = c.get("/participants?status=Suspended", headers=h(BUSINESS)).json()
+    listed = c.get("/participants?status=Suspended", headers=h(MANAGEMENT)).json()
     assert p["id"] in [x["id"] for x in listed]
 
 
@@ -284,9 +284,9 @@ def test_sync_now_pulls_demo_feed():
         job = wait_job(r.json()["id"])
         assert job["status"] == "Completed", job
         assert job["records_processed"] == 96  # 24 hours x 4 channels
-        out = c.get(f"/integrations/{source['id']}", headers=h(BUSINESS)).json()
+        out = c.get(f"/integrations/{source['id']}", headers=h(MANAGEMENT)).json()
         assert out["status"] == "Healthy" and out["last_success_at"] and out["last_sync_records"] == 96
-        subs = c.get(f"/integrations/{source['id']}/submissions", headers=h(BUSINESS)).json()
+        subs = c.get(f"/integrations/{source['id']}/submissions", headers=h(MANAGEMENT)).json()
         assert subs[0]["uploaded_by"] == "Automated API sync" and subs[0]["status"] == "Submitted"
     finally:
         pipeline_runner.fetch = original
@@ -309,12 +309,12 @@ def test_sync_failure_marks_failed_and_notifies_technical():
                 if s.exec(select(EmailOutbox).where(EmailOutbox.dedupe_key == f"pipeline_failed:{job['id']}")).first():
                     break
             time.sleep(0.2)
-        logs = c.get(f"/pipelines/jobs/{job['id']}/logs", headers=h(BUSINESS)).json()
+        logs = c.get(f"/pipelines/jobs/{job['id']}/logs", headers=h(MANAGEMENT)).json()
         assert any(line["level"] == "ERROR" and "401" in line["message"] for line in logs)
-        assert c.get(f"/integrations/{source['id']}", headers=h(BUSINESS)).json()["status"] == "Failed"
+        assert c.get(f"/integrations/{source['id']}", headers=h(MANAGEMENT)).json()["status"] == "Failed"
         assert _notifications(TECHNICAL, "pipeline_failed", f"JOB-{job['id']}")
         assert _notifications(TECHNICAL, "integration_failed", participant["name"])
-        assert not _notifications(BUSINESS, "pipeline_failed", f"JOB-{job['id']}")
+        assert not _notifications(MANAGEMENT, "pipeline_failed", f"JOB-{job['id']}")
         with Session(engine) as s:
             assert s.exec(select(EmailOutbox).where(EmailOutbox.event == "pipeline_failed",
                                                     EmailOutbox.dedupe_key == f"pipeline_failed:{job['id']}")).first()
