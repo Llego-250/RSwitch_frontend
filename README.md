@@ -17,14 +17,14 @@ Governance, AI alerts, financial inclusion, mapping and the pipeline monitor are
 
 ## Structure
 
-| Path | Content |
-|---|---|
-| `src/` | Web application: React 19, TanStack Router, Vite |
-| `backend/` | API: FastAPI, SQLModel, Alembic. See `backend/README.md` |
-| `packages/` | Design tokens and shared UI package |
-| `e2e/` | Browser tests (Playwright) |
-| `benchmarks/` | Load test and evaluation report |
-| `Documents/` | SRS v1.2, traceability matrix, handover guide, UAT checklist, slides |
+| Path          | Content                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| `src/`        | Web application: React 19, TanStack Router, Vite                     |
+| `backend/`    | API: FastAPI, SQLModel, Alembic. See `backend/README.md`             |
+| `packages/`   | Design tokens and shared UI package                                  |
+| `e2e/`        | Browser tests (Playwright)                                           |
+| `benchmarks/` | Load test and evaluation report                                      |
+| `Documents/`  | SRS v1.2, traceability matrix, handover guide, UAT checklist, slides |
 
 Production uses PostgreSQL and MinIO on RSwitch's own servers.
 
@@ -60,21 +60,21 @@ Open http://localhost:5173. The demo accounts are in `backend/README.md`. MFA is
 
 ## Test it
 
-| Command | What it checks |
-|---|---|
-| `cd backend && python -m pytest --cov=app` | API and rules |
-| `npx tsc --noEmit && npm run lint` | Types and style |
-| `npm run test:e2e` | The main workflow and accessibility in a browser |
-| `k6 run benchmarks/load_test.js` | 100 users at once |
+| Command                                    | What it checks                                   |
+| ------------------------------------------ | ------------------------------------------------ |
+| `cd backend && python -m pytest --cov=app` | API and rules                                    |
+| `npx tsc --noEmit && npm run lint`         | Types and style                                  |
+| `npm run test:e2e`                         | The main workflow and accessibility in a browser |
+| `k6 run benchmarks/load_test.js`           | 100 users at once                                |
 
 The browser tests start their own API with a temporary database, and use `backend/.venv` or the Python in `E2E_PYTHON`. Run `npx playwright install chromium` once.
 
 ## Feature switches
 
-| Setting | Where | Effect |
-|---|---|---|
-| `RDIP_ENABLE_EXTENDED_MODULES` | `backend/.env` | Opens the APIs of the deferred modules |
-| `VITE_FEATURE_EXTENDED` | `.env`, at build time | Shows their screens. Keep both equal |
+| Setting                        | Where                 | Effect                                 |
+| ------------------------------ | --------------------- | -------------------------------------- |
+| `RDIP_ENABLE_EXTENDED_MODULES` | `backend/.env`        | Opens the APIs of the deferred modules |
+| `VITE_FEATURE_EXTENDED`        | `.env`, at build time | Shows their screens. Keep both equal   |
 
 ## Documents
 
