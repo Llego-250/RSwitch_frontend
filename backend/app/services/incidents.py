@@ -17,6 +17,7 @@ from datetime import date, datetime
 from typing import Optional
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
@@ -25,7 +26,8 @@ from app.models.enums import IssueSeverity, IssueStatus, UNRESOLVED_INCIDENT_STA
 from app.models.issue import Issue, RemediationAction
 from app.models.participant import Participant
 from app.models.user import User
-from app.services.compliance import Lookups, overdue_remediation, send_each, today_for
+from app.services import audit
+from app.services.compliance import Lookups, document_rows, overdue_remediation, send_each, today_for
 
 OPEN = IssueStatus.open
 UNDER_INVESTIGATION = IssueStatus.under_investigation
@@ -114,6 +116,37 @@ def create(session: Session, user: User, *, participant_id, description: str, se
     if owner:
         notify_owner(session, incident, owner)
     return incident
+
+
+def open_for_expired_documents(session: Session, today: Optional[date] = None) -> int:
+    """One incident per expired critical document; the participant is unchanged."""
+    from app.services import notify
+
+    lk = Lookups(session)
+    today = today or lk.today
+    linked = set(session.exec(select(Issue.source_document_id).where(Issue.source_document_id != None)).all())  # noqa: E711
+    expired = [r for r in document_rows(session, lk=lk) if r["is_critical"] and r["expiry_date"] and r["expiry_date"] < today
+               and r["document"]["id"] not in linked]
+    opened = []
+    for row in expired:
+        description = f"{row['doc_type']} of {row['participant_name']} expired on {row['expiry_date']} and has not been renewed."
+        incident = Issue(participant_id=row["participant_id"], description=description, severity=IssueSeverity.high,
+                         incident_date=today, status=OPEN, source_document_id=row["document"]["id"],
+                         notes="Opened automatically by the document expiry check.")
+        session.add(incident)
+        try:
+            session.commit()
+        except IntegrityError:  # another API instance opened it first
+            session.rollback()
+            continue
+        opened.append((incident, row["participant_name"]))
+    seniors = notify.senior_users(session, UserRole.compliance) if opened else []
+    for incident, name in opened:
+        audit.record(session, "INCIDENT_AUTO_OPEN", f"{incident_ref(incident)} for DOC-{incident.source_document_id}", status="WARNING")
+        send_each(session, "incident_created", seniors, title=f"{incident_ref(incident)} needs an owner — {name}",
+                  message=f"{incident.description} Assign an owner to start the investigation.", link="/compliance",
+                  severity="alert", dedupe_key=f"incident_created:{incident.id}")
+    return len(opened)
 
 
 def update(session: Session, incident: Issue, user: User, data: dict) -> Issue:

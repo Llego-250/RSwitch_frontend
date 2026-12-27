@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Iterable, Optional, Union
 from uuid import uuid4
 
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.config import settings
@@ -66,6 +67,15 @@ def is_enabled(session: Session, event: str) -> bool:
     return bool(get_setting(session, "notifications")["events"].get(event, True))
 
 
+def may_email(session: Session, address: str) -> bool:
+    """With email_policy.internal_only, mail goes to RDIP users only."""
+    from app.services.settings_store import get_setting
+
+    if not get_setting(session, "email_policy")["internal_only"]:
+        return True
+    return session.exec(select(User.id).where(func.lower(User.email) == address.strip().lower())).first() is not None
+
+
 def dispatch(
     session: Session,
     event: str,
@@ -99,6 +109,8 @@ def dispatch(
         user = recipient if isinstance(recipient, User) else None
         address = user.email if user else str(recipient).strip()
         if not address or address in addresses or (user and not user.is_active):
+            continue
+        if user is None and not may_email(session, address):
             continue
         addresses.append(address)
         if user is not None:

@@ -96,6 +96,12 @@ DEFAULTS: dict[str, dict] = {
             "app.services.detectors.cadence:CadenceDetector",
         ],
     },
+    # maker_checker: whoever uploads a file can't review it.
+    "compliance": {"expiring_soon_days": 60, "maker_checker": True},
+    # internal_only: email goes to RDIP users only, never to institutions.
+    "email_policy": {"internal_only": False},
+    # block refuses the upload; flag warns the reviewer.
+    "upload_guard": {"national_id": "block", "payment_card": "block", "phone": "flag"},
     # REQ-NOTIF-003
     "notifications": {"events": {}},
     # REQ-PIPE-009 log retention (never below 90 days); REQ-INTG-010 grace

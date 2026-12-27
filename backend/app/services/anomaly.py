@@ -30,7 +30,6 @@ from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.user import User
 from app.services import notify
-from app.services.compliance import document_status
 from app.services.detectors import METHODS, SEVERITIES, Finding, LoadedDetector, load_detectors, method_label
 from app.services.detectors.context import ROLLING_MIN_MONTHS, DetectionContext, build_context, month_key, month_label
 from app.services.settings_store import DEFAULTS, get_setting
@@ -700,7 +699,7 @@ def trend_summary(session: Session, months: Optional[int] = None) -> dict:
             1 for r in requirements
             if r.submission_status == "Overdue" or (r.due_date < today and r.submission_status not in ("Approved", "Submitted", "Under Review"))
         ) if requirements else None,
-        "documents_expired": sum(1 for d in documents if document_status(d).value == "Expired"),
+        "documents_expired": sum(1 for d in documents if d.expiry_date and d.expiry_date < today),
     }
     register_note = "" if requirements else "No compliance requirements are registered yet (Compliance Register), so on-time and overdue figures are not available."
     return {

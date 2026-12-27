@@ -14,7 +14,7 @@ from app.models.enums import REGIONS, InstitutionType, ParticipantStatus
 from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.user import User
-from app.services import audit, participant360, risk
+from app.services import audit, participant360, risk, webhooks
 
 router = APIRouter(prefix="/participants", tags=["Participants"])
 
@@ -182,6 +182,8 @@ def create_participant(
     data.setdefault("registration_date", date.today())
     _apply(session, participant, data, creating=True)
     session.add(participant)
+    session.flush()
+    webhooks.enqueue(session, webhooks.PARTICIPANT_CREATED, {"participant": webhooks.participant_data(session, participant)})
     session.commit()
     session.refresh(participant)
     audit.record(session, "PARTICIPANT_CREATE", f"{participant.name} ({participant.code})", user, request)

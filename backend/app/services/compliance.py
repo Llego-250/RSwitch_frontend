@@ -35,6 +35,7 @@ Under Review, Approved, Rejected) and earlier attempts are never deleted;
 corrections point at the attempt they replace (§6.4)."""
 
 from calendar import monthrange
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Iterable, Optional, Union
@@ -43,7 +44,7 @@ from dateutil.relativedelta import relativedelta
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from app.core.errors import problem, validation_error
+from app.core.errors import CodedHTTPException, problem, validation_error
 from app.models.compliance import ComplianceCycle, ComplianceCycleItem, ComplianceRequirement
 from app.models.document import ComplianceDocument, RequiredDocumentType
 from app.models.enums import (
@@ -62,8 +63,8 @@ from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.template import IngestionTemplate
 from app.models.user import User
+from app.services import webhooks
 
-EXPIRING_SOON_WINDOW_DAYS = 60
 CALENDAR_DAYS = 90  # REQ-COMP-004
 MIN_REJECTION_REASON = 20  # §11.4
 
@@ -92,31 +93,21 @@ IN_REVIEW = (SUBMITTED, UNDER_REVIEW)
 
 # ---- documents: expiry status (derived, never stored) -----------------------
 
-def document_status(document: ComplianceDocument, today: date | None = None) -> DocumentStatus:
-    today = today or date.today()
+def expiring_soon_days(session: Session) -> int:
+    from app.services.settings_store import get_setting
+
+    return int(get_setting(session, "compliance")["expiring_soon_days"])
+
+
+def document_status(document: ComplianceDocument, today: date, soon_days: int) -> DocumentStatus:
     if document.expiry_date is None:
         return DocumentStatus.on_file
     days_left = (document.expiry_date - today).days
     if days_left < 0:
         return DocumentStatus.expired
-    if days_left <= EXPIRING_SOON_WINDOW_DAYS:
+    if days_left <= soon_days:
         return DocumentStatus.expiring_soon
     return DocumentStatus.on_file
-
-
-def roster_status(
-    participant_id: int,
-    documents: list[ComplianceDocument],
-    required_type_ids: list[int],
-    today: date | None = None,
-) -> list[dict]:
-    by_type = {d.doc_type_id: d for d in sorted(documents, key=lambda d: d.uploaded_at) if d.participant_id == participant_id and is_on_file(d)}
-    result = []
-    for type_id in required_type_ids:
-        doc = by_type.get(type_id)
-        status = DocumentStatus.missing if doc is None else document_status(doc, today)
-        result.append({"doc_type_id": type_id, "document": doc, "status": status})
-    return result
 
 
 def is_on_file(doc: ComplianceDocument) -> bool:
@@ -448,11 +439,25 @@ def document_requirement(session: Session, participant_id: int, doc_type_id: int
 REVIEW_DECISIONS = (UNDER_REVIEW, APPROVED, REJECTED)
 
 
+def _uploaded_by(obj: ItemObj, user: User) -> bool:
+    if obj.uploaded_by_id is not None:
+        return obj.uploaded_by_id == user.id
+    # Older files only have the uploader's name.
+    return bool(obj.uploaded_by) and obj.uploaded_by in (user.full_name, user.email)
+
+
+def maker_checker_on(session: Session) -> bool:
+    from app.services.settings_store import get_setting
+
+    return bool(get_setting(session, "compliance")["maker_checker"])
+
+
 def review(session: Session, obj: ItemObj, decision: str, user: User, *, notes: str = "",
            rejection_reason: str = "") -> Optional[ComplianceCycle]:
     """Start a review (Submitted → Under Review), then approve or reject it
     (Under Review → Approved | Rejected). Only a valid (passed) submission
     can be reviewed; a rejection needs a reason of at least 20 characters.
+    With maker-checker on, the uploader can't review their own file.
     Approving closes the cycle and opens the next one of a recurring
     requirement. Notifies Compliance users per §13. Commits."""
     item = Item(obj)
@@ -461,6 +466,8 @@ def review(session: Session, obj: ItemObj, decision: str, user: User, *, notes: 
     if not item.passed:
         raise validation_error([problem("decision", "status", "Only submissions that passed validation can be reviewed. "
                                         "Ask the institution for a corrected file instead.")])
+    if maker_checker_on(session) and _uploaded_by(obj, user):
+        raise CodedHTTPException(403, f"You uploaded {item.ref}, so another Compliance user must review it.", "maker_checker")
     current = item.status
     if decision == UNDER_REVIEW and current != SUBMITTED:
         raise HTTPException(status_code=409, detail=f"{item.ref} is {current}; only a Submitted file can be taken into review.")
@@ -495,6 +502,8 @@ def review(session: Session, obj: ItemObj, decision: str, user: User, *, notes: 
         if was_open and cycle.stage == APPROVED:
             requirement = session.get(ComplianceRequirement, cycle.requirement_id)
             roll_next(session, requirement, cycle)
+    if item.is_document and decision in (APPROVED, REJECTED):
+        webhooks.enqueue_document(session, webhooks.DOCUMENT_APPROVED if decision == APPROVED else webhooks.DOCUMENT_REJECTED, obj)
     session.commit()
     if decision in (APPROVED, REJECTED):
         _notify_decision(session, obj, decision, cycle, user)
@@ -591,6 +600,7 @@ class Lookups:
         self.session = session
         self.today = today_for(session)
         self.zone = _zone(session)
+        self.soon_days = expiring_soon_days(session)
         self._participants: dict[int, Optional[Participant]] = {}
         self._templates: dict[int, Optional[IngestionTemplate]] = {}
         self._doc_types: dict[int, Optional[RequiredDocumentType]] = {}
@@ -807,15 +817,15 @@ def overdue_rows(session: Session, *, participant_id: Optional[int] = None, lk: 
 
 # ---- documents roster (REQ-COMP-001, REQ-P360-005) ---------------------------
 
-def document_out(doc: ComplianceDocument, today: date) -> dict:
+def document_out(doc: ComplianceDocument, today: date, soon_days: int) -> dict:
     out = doc.model_dump(exclude={"storage_key"})
-    out["expiry_status"] = document_status(doc, today).value
+    out["expiry_status"] = document_status(doc, today, soon_days).value
     out["ref"] = f"DOC-{doc.id}"
     return out
 
 
 def document_rows(session: Session, participant_id: Optional[int] = None, lk: Optional[Lookups] = None) -> list[dict]:
-    """One row per participant × required document type: the document on
+    """One row per participant × document type its institution type needs: the document on
     file and its expiry status, anything awaiting review, and the register
     entry that tracks it (None when the type isn't in the register yet)."""
     lk = lk or Lookups(session)
@@ -829,6 +839,8 @@ def document_rows(session: Session, participant_id: Optional[int] = None, lk: Op
     rows = []
     for p in participants:
         for t in doc_types:
+            if not t.applies_to(p.type):
+                continue
             mine = [d for d in docs if d.participant_id == p.id and d.doc_type_id == t.id]
             on_file = [d for d in mine if is_on_file(d)]
             current = on_file[-1] if on_file else None
@@ -840,10 +852,11 @@ def document_rows(session: Session, participant_id: Optional[int] = None, lk: Op
                 "doc_type_id": t.id,
                 "doc_type": t.name,
                 "renewal_months": t.renewal_months,
-                "expiry_status": (document_status(current, lk.today) if current else DocumentStatus.missing).value,
+                "is_critical": t.is_critical,
+                "expiry_status": (document_status(current, lk.today, lk.soon_days) if current else DocumentStatus.missing).value,
                 "expiry_date": current.expiry_date if current else None,
-                "document": document_out(current, lk.today) if current else None,
-                "latest_upload": document_out(latest, lk.today) if latest and latest is not current else None,
+                "document": document_out(current, lk.today, lk.soon_days) if current else None,
+                "latest_upload": document_out(latest, lk.today, lk.soon_days) if latest and latest is not current else None,
                 "requirement": {
                     "id": req.id, "requirement_name": req.requirement_name, "frequency": req.frequency,
                     "due_date": cycle.due_date if cycle else req.due_date,
@@ -851,6 +864,30 @@ def document_rows(session: Session, participant_id: Optional[int] = None, lk: Op
                 } if req else None,
             })
     return rows
+
+
+def expiring_summary(session: Session) -> dict:
+    """The digest feed: expired, expiring and missing documents, worst first."""
+    lk = Lookups(session)
+    order = {DocumentStatus.expired.value: 0, DocumentStatus.expiring_soon.value: 1, DocumentStatus.missing.value: 2}
+    rows = [r for r in document_rows(session, lk=lk) if r["expiry_status"] in order]
+    rows.sort(key=lambda r: (order[r["expiry_status"]], r["expiry_date"] or date.max, r["participant_name"], r["doc_type"]))
+    counts = Counter(r["expiry_status"] for r in rows)
+    return {
+        "as_of": lk.today,
+        "expiring_soon_days": lk.soon_days,
+        "expired": counts[DocumentStatus.expired.value],
+        "expiring_soon": counts[DocumentStatus.expiring_soon.value],
+        "missing": counts[DocumentStatus.missing.value],
+        "critical_expired": sum(1 for r in rows if r["is_critical"] and r["expiry_status"] == DocumentStatus.expired.value),
+        "items": [{
+            "participant_id": r["participant_id"], "participant_name": r["participant_name"],
+            "participant_code": r["participant_code"], "institution_type": r["institution_type"],
+            "document_type": r["doc_type"], "critical": r["is_critical"], "status": r["expiry_status"],
+            "expiry_date": r["expiry_date"],
+            "days_left": (r["expiry_date"] - lk.today).days if r["expiry_date"] else None,
+        } for r in rows],
+    }
 
 
 # ---- service contract for Participant 360, Reports and Dashboard -------------

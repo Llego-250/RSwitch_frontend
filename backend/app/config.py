@@ -1,4 +1,6 @@
-from pydantic import field_validator
+from urllib.parse import urlparse
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 MIN_SECRET_LENGTH = 32
@@ -45,17 +47,41 @@ class Settings(BaseSettings):
     rate_limit_per_user: int = 100
     rate_limit_per_ip: int = 1000
 
+    # Governance, AI alerts, inclusion and pipeline monitor (after Option 1).
+    rdip_enable_extended_modules: bool = False
+
+    # Signed events for n8n; an empty URL disables them.
+    webhook_url: str = ""
+    webhook_secret: str = ""
+
+    # Demo seed only: fictional institution names instead of real ones.
+    demo_anonymize: bool = True
+
     @field_validator("jwt_secret", "encryption_key")
     @classmethod
     def _require_strong_secret(cls, value: str, info) -> str:
         if info.field_name == "encryption_key" and not value:
             return value
+        return cls._require_strong_secret_value(info.field_name.upper(), value)
+
+    @staticmethod
+    def _require_strong_secret_value(name: str, value: str) -> str:
         if len(value) < MIN_SECRET_LENGTH or any(marker in value.lower() for marker in PLACEHOLDER_MARKERS):
             raise ValueError(
-                f"{info.field_name.upper()} must be a random value of at least {MIN_SECRET_LENGTH} characters. "
+                f"{name} must be a random value of at least {MIN_SECRET_LENGTH} characters. "
                 'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(48))"'
             )
         return value
+
+    @model_validator(mode="after")
+    def _require_signed_webhooks(self):
+        if not self.webhook_url:
+            return self
+        parts = urlparse(self.webhook_url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("WEBHOOK_URL must be an http(s) address")
+        self._require_strong_secret_value("WEBHOOK_SECRET", self.webhook_secret)
+        return self
 
     class Config:
         env_file = ".env"

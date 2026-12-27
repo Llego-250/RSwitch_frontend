@@ -167,7 +167,7 @@ def network_compliance(ctx: Context) -> Result:
     return Result(
         rows, heading="Compliance by institution",
         summary=[("Institutions", str(len(rows))), ("Network compliance", _percent(_rate(total["valid"], total["required"]))),
-                 ("Expiring within 60 days", str(total["expiring"])), ("Expired", str(total["expired"])),
+                 (f"Expiring within {compliance.expiring_soon_days(ctx.session)} days", str(total["expiring"])), ("Expired", str(total["expired"])),
                  ("Missing", str(total["missing"]))],
         extra=[Table("Documents needing attention", list(_cols(
             ("participant", "Participant", 1.8), ("document", "Document", 1.8), ("status", "Status", 0.9, "status"),
