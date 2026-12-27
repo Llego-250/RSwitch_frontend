@@ -31,7 +31,7 @@ ROLES = {"Compliance": COMPLIANCE, "Management": MANAGEMENT, "Technical / Admin"
 C, M, T = "Compliance", "Management", "Technical / Admin"
 
 COLUMNS = {
-    "network_compliance": ["Participant", "Type", "Required", "Valid", "Expiring within 60 days", "Expired", "Missing",
+    "network_compliance": ["Participant", "Type", "Required", "Valid", "Expiring soon", "Expired", "Missing",
                            "Awaiting review", "Compliance rate", "Open incidents"],
     "compliance_summary": ["Participant name", "Requirement name", "Due date", "Submission date", "Status", "Reviewer",
                            "Rejection reason"],
@@ -494,7 +494,7 @@ def test_network_compliance_agrees_with_the_documents_page():
     for name, row in rows.items():
         mine = [d["expiry_status"] for d in documents if d["participant_name"] == name]
         assert row["Required"] == len(mine) == row["Valid"] + row["Expired"] + row["Missing"], name
-        assert row["Expiring within 60 days"] == mine.count("Expiring Soon"), name
+        assert row["Expiring soon"] == mine.count("Expiring Soon"), name
         assert row["Compliance rate"] == round(row["Valid"] / len(mine) * 100, 1), name
 
 
