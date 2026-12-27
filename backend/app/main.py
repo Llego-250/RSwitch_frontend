@@ -15,6 +15,7 @@ from app.core.errors import register_error_handlers
 from app.core.headers import SecurityHeadersMiddleware
 from app.core.metrics import MetricsMiddleware
 from app.core.ratelimit import RateLimitMiddleware
+from app.core.request_queue import RequestQueueMiddleware
 from app.core.security import hash_password
 from app.db import engine, init_db
 from app.models.enums import UserRole
@@ -54,6 +55,7 @@ install_openapi(app)
 # SRS §20: structured validation errors, no internals in 500s.
 register_error_handlers(app)
 
+app.add_middleware(RequestQueueMiddleware, limit=settings.max_active_requests)
 app.add_middleware(RateLimitMiddleware)
 # §15.3 System Health: uptime and 5xx rate of this API instance.
 app.add_middleware(MetricsMiddleware)

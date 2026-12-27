@@ -150,7 +150,7 @@ def list_requirements(
     elif not include_inactive:
         query = query.where(ComplianceRequirement.active == True)  # noqa: E712
     lk = svc.Lookups(session)
-    rows = [svc.requirement_out(session, r, lk) for r in session.exec(query).all()]
+    rows = svc.requirement_rows(session, session.exec(query).all(), lk)
     if status:
         rows = [r for r in rows if r["submission_status"] == status]
     if q:

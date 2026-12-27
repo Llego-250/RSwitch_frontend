@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     rate_limit_per_user: int = 100
     rate_limit_per_ip: int = 1000
 
+    # Requests handled at once; the others wait their turn.
+    max_active_requests: int = 20
+
     # Governance, AI alerts, inclusion and pipeline monitor (after Option 1).
     rdip_enable_extended_modules: bool = False
 

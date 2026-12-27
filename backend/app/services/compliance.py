@@ -35,7 +35,7 @@ Under Review, Approved, Rejected) and earlier attempts are never deleted;
 corrections point at the attempt they replace (§6.4)."""
 
 from calendar import monthrange
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Iterable, Optional, Union
@@ -215,6 +215,21 @@ def cycle_items(session: Session, cycle: ComplianceCycle) -> list[Item]:
     return sorted(items, key=lambda i: (i.received_at, i.obj.id))
 
 
+def items_by_cycle(session: Session, cycles: list[ComplianceCycle]) -> dict[int, list[Item]]:
+    """cycle_items() for many cycles, in three queries."""
+    links = session.exec(select(ComplianceCycleItem).where(ComplianceCycleItem.cycle_id.in_([c.id for c in cycles]))).all()
+    found = {}
+    for model, ids in ((Submission, {k.submission_id for k in links}), (ComplianceDocument, {k.document_id for k in links})):
+        for obj in session.exec(select(model).where(model.id.in_(ids - {None}))).all():
+            found[model, obj.id] = Item(obj)
+    grouped = defaultdict(list)
+    for link in links:
+        item = found.get((Submission, link.submission_id) if link.submission_id else (ComplianceDocument, link.document_id))
+        if item is not None:
+            grouped[link.cycle_id].append(item)
+    return {cid: sorted(items, key=lambda i: (i.received_at, i.obj.id)) for cid, items in grouped.items()}
+
+
 def cycle_of(session: Session, obj: ItemObj) -> Optional[ComplianceCycle]:
     column = ComplianceCycleItem.document_id if isinstance(obj, ComplianceDocument) else ComplianceCycleItem.submission_id
     link = session.exec(select(ComplianceCycleItem).where(column == obj.id)).first()
@@ -227,6 +242,15 @@ def current_cycle(session: Session, requirement: ComplianceRequirement) -> Optio
     return session.exec(
         select(ComplianceCycle).where(ComplianceCycle.requirement_id == requirement.id).order_by(ComplianceCycle.id.desc())
     ).first()
+
+
+def cycles_by_requirement(session: Session, requirements: list[ComplianceRequirement]) -> dict[int, list[ComplianceCycle]]:
+    """Every cycle of each requirement, oldest first, in one query."""
+    grouped = defaultdict(list)
+    query = select(ComplianceCycle).where(ComplianceCycle.requirement_id.in_([r.id for r in requirements]))
+    for cycle in session.exec(query.order_by(ComplianceCycle.id)).all():
+        grouped[cycle.requirement_id].append(cycle)
+    return grouped
 
 
 def open_cycle(session: Session, requirement: ComplianceRequirement, due: date) -> ComplianceCycle:
@@ -709,7 +733,7 @@ def cycle_out(session: Session, cycle: ComplianceCycle, lk: Lookups, *, with_ite
 
 
 def requirement_out(session: Session, requirement: ComplianceRequirement, lk: Lookups, *,
-                    cycle: Optional[ComplianceCycle] = None) -> dict:
+                    cycle: Optional[ComplianceCycle] = None, items: Optional[list[Item]] = None) -> dict:
     """A register row (REQ-COMP-002) with its current cycle."""
     cycle = cycle or current_cycle(session, requirement)
     template = lk.template(requirement.template_id)
@@ -727,7 +751,7 @@ def requirement_out(session: Session, requirement: ComplianceRequirement, lk: Lo
         out["stage"] = cycle.stage
         out["due_date"] = cycle.due_date
         out["days_until_due"] = (cycle.due_date - lk.today).days
-        items = cycle_items(session, cycle)
+        items = cycle_items(session, cycle) if items is None else items
         if items:
             out["latest_item"] = item_out(items[-1].obj)
         out["attempts"] = len(items)
@@ -736,6 +760,14 @@ def requirement_out(session: Session, requirement: ComplianceRequirement, lk: Lo
         out["days_until_due"] = (requirement.due_date - lk.today).days
         out["attempts"] = 0
     return out
+
+
+def requirement_rows(session: Session, requirements: list[ComplianceRequirement], lk: Lookups) -> list[dict]:
+    """requirement_out() for a list, without queries per row."""
+    current = {rid: cycles[-1] for rid, cycles in cycles_by_requirement(session, requirements).items()}
+    items = items_by_cycle(session, list(current.values()))
+    return [requirement_out(session, r, lk, cycle=current.get(r.id), items=items.get(current[r.id].id, []) if r.id in current else None)
+            for r in requirements]
 
 
 def requirement_detail(session: Session, requirement: ComplianceRequirement) -> dict:
@@ -763,8 +795,10 @@ def deadlines(session: Session, start: date, end: date, *, participant_id: Optio
     if participant_id is not None:
         query = query.where(ComplianceRequirement.participant_id == participant_id)
     rows = []
-    for req in session.exec(query).all():
-        cycles = session.exec(select(ComplianceCycle).where(ComplianceCycle.requirement_id == req.id).order_by(ComplianceCycle.id)).all()
+    requirements = session.exec(query).all()
+    all_cycles = cycles_by_requirement(session, requirements)
+    for req in requirements:
+        cycles = all_cycles.get(req.id, [])
         base = _participant_ref(lk.participant(req.participant_id), req.participant_id)
 
         def row(due: date, cycle: Optional[ComplianceCycle]) -> dict:
@@ -836,17 +870,25 @@ def document_rows(session: Session, participant_id: Optional[int] = None, lk: Op
     docs = session.exec(select(ComplianceDocument).order_by(ComplianceDocument.uploaded_at, ComplianceDocument.id)).all()
     requirements = session.exec(select(ComplianceRequirement).where(ComplianceRequirement.kind == DOCUMENT,
                                                                     ComplianceRequirement.active == True)).all()  # noqa: E712
+    docs_of = defaultdict(list)
+    for d in docs:
+        docs_of[d.participant_id, d.doc_type_id].append(d)
+    requirement_of = {}
+    for r in requirements:
+        requirement_of.setdefault((r.participant_id, r.doc_type_id), r)
+    all_cycles = cycles_by_requirement(session, requirements)
     rows = []
     for p in participants:
         for t in doc_types:
             if not t.applies_to(p.type):
                 continue
-            mine = [d for d in docs if d.participant_id == p.id and d.doc_type_id == t.id]
+            mine = docs_of.get((p.id, t.id), [])
             on_file = [d for d in mine if is_on_file(d)]
             current = on_file[-1] if on_file else None
             latest = mine[-1] if mine else None
-            req = next((r for r in requirements if r.participant_id == p.id and r.doc_type_id == t.id), None)
-            cycle = current_cycle(session, req) if req else None
+            req = requirement_of.get((p.id, t.id))
+            cycles = all_cycles.get(req.id) if req else None
+            cycle = cycles[-1] if cycles else None
             rows.append({
                 **_participant_ref(p, p.id),
                 "doc_type_id": t.id,
@@ -914,7 +956,7 @@ def participant_compliance(session: Session, participant_id: int) -> dict:
                                             ComplianceRequirement.active == True)  # noqa: E712
         .order_by(ComplianceRequirement.due_date)
     ).all()
-    rows = [requirement_out(session, r, lk) for r in requirements]
+    rows = requirement_rows(session, requirements, lk)
     statuses = [r["submission_status"] for r in rows]
     upcoming = [d for d in deadlines(session, lk.today, lk.today + timedelta(days=CALENDAR_DAYS), participant_id=participant_id, lk=lk)
                 if d["status"] != APPROVED]
