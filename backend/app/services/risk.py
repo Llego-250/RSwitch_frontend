@@ -306,7 +306,7 @@ def config(session: Session) -> dict:
 
 
 def config_hash(cfg: dict) -> str:
-    return hashlib.sha1(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha1(json.dumps(cfg, sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 # ---- measurement --------------------------------------------------------------
