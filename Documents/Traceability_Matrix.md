@@ -43,7 +43,7 @@ A listed test shows that the behaviour is covered. It does not replace acceptanc
 | REQ-CTL-004 | Internal-only email | `test_compliance_controls.py::test_internal_only_keeps_email_inside_rdip`<br>**E2E** |
 | REQ-CTL-005 | Content matches type | `test_compliance_controls.py::test_content_must_match_the_file_type` |
 | REQ-CTL-006 | File checksum | `test_compliance_controls.py::test_checksum_and_safe_name_are_stored`<br>`test_compliance_controls.py::test_data_returns_are_checked_before_storage` |
-| REQ-CTL-007 | Personal data checks | `test_compliance_controls.py::test_identity_and_card_numbers_are_blocked`<br>`test_compliance_controls.py::test_phone_numbers_are_flagged_for_the_reviewer`<br>`test_compliance_controls.py::test_personal_data_patterns`<br>**E2E** |
+| REQ-CTL-007 | Personal data checks | `test_compliance_controls.py::test_identity_and_card_numbers_are_blocked`<br>`test_compliance_controls.py::test_phone_numbers_are_flagged_for_the_reviewer`<br>`test_compliance_controls.py::test_personal_data_patterns`<br>`test_compliance_controls.py::test_hidden_personal_data_is_found`<br>`test_compliance_controls.py::test_pulled_data_with_personal_data_is_not_stored`<br>**E2E** |
 | REQ-CTL-008 | Incident for expired critical document | `test_compliance_controls.py::test_expired_critical_document_opens_one_incident` |
 | REQ-CTL-009 | Signed events | `test_compliance_controls.py::test_document_and_participant_events_are_queued`<br>`test_compliance_controls.py::test_delivery_is_signed_and_retried`<br>`test_compliance_controls.py::test_delivery_gives_up_after_the_last_retry` |
 | REQ-CTL-010 | Tamper-evident audit | `test_security.py::test_events_are_linked_and_verify`<br>`test_security.py::test_edited_event_is_detected`<br>`test_security.py::test_deleted_event_is_detected`<br>**E2E** |
@@ -67,7 +67,7 @@ A listed test shows that the behaviour is covered. It does not replace acceptanc
 
 | Requirement (SRS section 8) | Evidence |
 |---|---|
-| Performance | `benchmarks/load_test.js`, results in `benchmarks/evaluation_report.md` |
+| Performance | `benchmarks/load_test.js`, results in `benchmarks/evaluation_report.md`; `test_performance.py` |
 | Security | `backend/tests/test_security.py`; bandit and dependency audit in the evaluation report |
 | Accessibility | `e2e/accessibility.spec.ts`; results in the evaluation report |
 | Coverage | `pytest --cov`; result in the evaluation report |
