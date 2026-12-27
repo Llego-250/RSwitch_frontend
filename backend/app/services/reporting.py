@@ -1,6 +1,6 @@
 """Reports (SRS §5.11 REQ-RPT-001..006, §14, §17.3, §19.6).
 
-Six report types, each with its §14 columns and filters, rendered to PDF,
+Report types, each with its §14 columns and filters, rendered to PDF,
 Excel or CSV and kept as a ReportRun — the report history (REQ-RPT-004).
 Rows come from the owning modules' read models (compliance §14.1/§14.5,
 risk + compliance §14.3, inclusion §14.4, governance action items), so a
@@ -31,6 +31,7 @@ from fpdf.fonts import FontFace
 from openpyxl.utils import get_column_letter
 from sqlmodel import Session, select
 
+from app.core.export import spreadsheet_safe
 from app.db import engine
 from app.models.admin import ReportRun, ReportSchedule
 from app.models.enums import (
@@ -52,7 +53,7 @@ from app.storage import get_file, put_file
 
 log = logging.getLogger("rdip.reports")
 
-C, B, T = UserRole.compliance, UserRole.business, UserRole.technical
+C, M, T = UserRole.compliance, UserRole.management, UserRole.technical
 
 MEDIA = {
     "pdf": "application/pdf",
@@ -77,7 +78,7 @@ class Column:
     key: str
     header: str
     width: float = 1.0  # relative PDF column width
-    kind: str = "text"  # text | int | pct | score | date | datetime
+    kind: str = "text"  # text | status | int | pct | score | date | datetime
 
 
 @dataclass
@@ -93,6 +94,8 @@ class Result:
     notes: list[str] = field(default_factory=list)
     extra: list[Table] = field(default_factory=list)
     native: Optional[dict] = None  # inclusion's own dashboard, for its renderer
+    summary: list[tuple[str, str]] = field(default_factory=list)  # headline figures
+    heading: str = ""  # title of the main table
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,10 @@ class ReportType:
     status_options: tuple = ()
     date_basis: str = ""
     note: str = ""
+    required: tuple = ()  # filters that must be set
+    formats: tuple = tuple(MEDIA)
+    featured: bool = False  # an Option 1 audit report
+    extended: bool = False  # belongs to a deferred module
 
 
 FILTER_LABELS = {
@@ -135,9 +142,34 @@ def _cols(*spec) -> tuple:
 REPORT_TYPES: dict[str, ReportType] = {
     rt.key: rt for rt in (
         ReportType(
+            "participant_audit_pack", "Participant Audit Pack", "§5.6",
+            "Audit evidence for one institution: documents, obligations, incidents, notes and audit log integrity.",
+            generate=frozenset({C}), view=frozenset({M}),
+            filters=("participant_id", "date_from", "date_to"), required=("participant_id",),
+            columns=_cols(("document", "Required document", 1.8), ("status", "Status", 0.9, "status"),
+                          ("expiry_date", "Expiry date", 0.8, "date"), ("days_left", "Days left", 0.6, "int"),
+                          ("reference", "Reference", 0.7), ("filename", "File", 1.6),
+                          ("review", "Latest upload review", 1.1, "status")),
+            date_basis="Period for incidents and compliance history (default: the last 12 months). Unresolved incidents always appear.",
+            note="Everything else is current. The pack has several sections, so it is offered as PDF or Excel.",
+            formats=("pdf", "xlsx"), featured=True,
+        ),
+        ReportType(
+            "network_compliance", "Network Compliance & Expiry Summary", "§5.8",
+            "Document compliance of every institution and what expires next.",
+            generate=frozenset({C}), view=frozenset({M, T}),
+            filters=("participant_id", "institution_type", "region", "risk_level"),
+            columns=_cols(("participant", "Participant", 1.8), ("type", "Type", 1.0), ("required", "Required", 0.7, "int"),
+                          ("valid", "Valid", 0.6, "int"), ("expiring", "Expiring within 60 days", 0.8, "int"),
+                          ("expired", "Expired", 0.7, "int"), ("missing", "Missing", 0.7, "int"),
+                          ("in_review", "Awaiting review", 0.8, "int"), ("rate", "Compliance rate", 0.8, "pct"),
+                          ("open_incidents", "Open incidents", 0.8, "int")),
+            featured=True,
+        ),
+        ReportType(
             "compliance_summary", "Compliance Summary", "§14.1",
             "Overview of compliance status across all or selected participants.",
-            generate=frozenset({C}), view=frozenset({B}),
+            generate=frozenset({C}), view=frozenset({M}),
             filters=COMMON_FILTERS,
             columns=_cols(("participant", "Participant name", 1.5), ("requirement", "Requirement name", 1.7),
                           ("due_date", "Due date", 0.8, "date"), ("submission_date", "Submission date", 1.0, "datetime"),
@@ -150,7 +182,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         ReportType(
             "integration_health", "Integration Health", "§14.2",
             "Summary of all integration statuses and recent pipeline runs.",
-            generate=frozenset({T}), view=frozenset({C, B}),
+            generate=frozenset({T}), view=frozenset({C, M}),
             filters=("participant_id", "institution_type", "region", "integration_type", "status", "date_from", "date_to",
                      "risk_level"),
             columns=_cols(("participant", "Participant", 1.5), ("source", "Source", 1.3), ("status", "Status", 0.9),
@@ -166,7 +198,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         ReportType(
             "participant_performance", "Participant Performance", "§14.3",
             "Ranked view of all participants by operational performance.",
-            generate=frozenset({C, B}), view=frozenset(),
+            generate=frozenset({C}), view=frozenset({M}),
             filters=COMMON_FILTERS,
             columns=_cols(("participant", "Participant", 1.8), ("risk_score", "Risk score", 0.9, "score"),
                           ("compliance_rate", "Compliance rate", 0.9, "pct"), ("failure_rate", "Failure rate", 0.9, "pct"),
@@ -180,7 +212,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         ReportType(
             "inclusion", "Financial Inclusion", "§14.4",
             "Aggregated inclusion metrics by institution type and region.",
-            generate=frozenset({B}), view=frozenset({C}),
+            generate=frozenset({C}), view=frozenset({M}), extended=True,
             filters=("institution_type", "region", "date_from", "date_to"),
             columns=_cols(("Institution type", "Institution type", 1.2), ("Region", "Region", 1.1),
                           ("Metric", "Metric", 1.6), ("Value", "Value", 0.9), ("Data source", "Data source", 2.6),
@@ -191,13 +223,13 @@ REPORT_TYPES: dict[str, ReportType] = {
         ),
         ReportType(
             "incidents", "Incident Report", "§14.5",
-            "List of all incidents within a period.",
-            generate=frozenset({C}), view=frozenset(),
+            "All incidents within a period, with their remediation.",
+            generate=frozenset({C}), view=frozenset({M}), featured=True,
             filters=("participant_id", "institution_type", "region", "severity", "status", "date_from", "date_to",
                      "risk_level"),
             columns=_cols(("incident_id", "Incident ID", 0.7), ("participant", "Participant", 1.3),
-                          ("severity", "Severity", 0.6), ("description", "Description", 2.4),
-                          ("raised_date", "Raised date", 0.9, "datetime"), ("status", "Status", 0.9),
+                          ("severity", "Severity", 0.6, "status"), ("description", "Description", 2.4),
+                          ("raised_date", "Raised date", 0.9, "datetime"), ("status", "Status", 0.9, "status"),
                           ("resolved_date", "Resolved date", 0.9, "datetime"),
                           ("resolution_summary", "Resolution summary", 2.0)),
             status_label="Incident status (§9.4)",
@@ -207,7 +239,7 @@ REPORT_TYPES: dict[str, ReportType] = {
         ReportType(
             "governance_action_items", "Governance Action Items", "§5.11",
             "Action items from governance meetings with their owners, due dates and status (REQ-GOV-006/007).",
-            generate=frozenset({C}), view=frozenset({B, T}),
+            generate=frozenset({C}), view=frozenset({M, T}), extended=True,
             filters=("committee_id", "owner", "status", "date_from", "date_to", "participant_id", "institution_type",
                      "region", "risk_level"),
             columns=_cols(("committee", "Committee", 1.2), ("action_item", "Action item", 2.4), ("owner", "Owner", 1.2),
@@ -221,6 +253,8 @@ REPORT_TYPES: dict[str, ReportType] = {
         ),
     )
 }
+# The only reports a scoped automation key may run or read.
+AUTOMATION_REPORTS = frozenset(k for k, rt in REPORT_TYPES.items() if rt.featured)
 REPORTS = {k: rt.name for k, rt in REPORT_TYPES.items()}
 
 # Runs recorded before the §14 catalogue, mapped to the type that now covers
@@ -301,6 +335,9 @@ def clean_filters(session: Session, key: str, raw: Optional[dict]) -> dict:
             if name == "owner":
                 value = value[:120]
         out[name] = value
+    for name in rt.required:
+        if name not in out:
+            raise FilterError(name, f"{FILTER_LABELS[name]} is required for the {rt.name}.")
     if out.get("date_from") and out.get("date_to") and out["date_from"] > out["date_to"]:
         raise FilterError("date_from", "The start date must not be after the end date.")
     return out
@@ -571,7 +608,7 @@ def _inclusion(ctx: Context) -> Result:
 
 def _incidents(ctx: Context) -> Result:
     """§14.5 from compliance.incident_rows."""
-    from app.services import compliance
+    from app.services import audit_reports, compliance
 
     f = ctx.filters
     rows = compliance.incident_rows(ctx.session, {
@@ -579,12 +616,25 @@ def _incidents(ctx: Context) -> Result:
         "date_from": _d(f.get("date_from")), "date_to": _d(f.get("date_to")),
     })
     scope = ctx.scope()
+    rows = [r for r in rows if scope is None or r["participant_id"] in scope]
     return Result([
         {"incident_id": r["ref"], "participant": r["participant_name"], "severity": r["severity"],
          "description": r["description"], "raised_date": ctx.local(r["raised_at"]), "status": r["status"],
          "resolved_date": ctx.local(r["resolved_at"]), "resolution_summary": r["resolution_summary"]}
-        for r in rows if scope is None or r["participant_id"] in scope
-    ])
+        for r in rows
+    ], summary=audit_reports.incident_summary(rows), extra=[audit_reports.remediation_table(ctx, rows)])
+
+
+def _participant_audit_pack(ctx: Context) -> Result:
+    from app.services import audit_reports
+
+    return audit_reports.participant_audit_pack(ctx)
+
+
+def _network_compliance(ctx: Context) -> Result:
+    from app.services import audit_reports
+
+    return audit_reports.network_compliance(ctx)
 
 
 def _governance_action_items(ctx: Context) -> Result:
@@ -625,6 +675,8 @@ def _governance_action_items(ctx: Context) -> Result:
 
 
 BUILDERS: dict[str, Callable[[Context], Result]] = {
+    "participant_audit_pack": _participant_audit_pack,
+    "network_compliance": _network_compliance,
     "compliance_summary": _compliance_summary,
     "integration_health": _integration_health,
     "participant_performance": _participant_performance,
@@ -702,6 +754,15 @@ class Meta:
     zone_name: str
     filters: list[str]
     notes: list[str]
+    summary: list[tuple[str, str]] = field(default_factory=list)
+    heading: str = ""
+
+
+STATUS_COLORS = {
+    **dict.fromkeys(("Expired", "Missing", "Overdue", "Critical", "Rejected", "Failed", "Broken"), (190, 40, 40)),
+    **dict.fromkeys(("Expiring Soon", "High", "Open", "Under Investigation", "Pending", "Pending Correction"), (176, 104, 8)),
+    **dict.fromkeys(("On File", "Approved", "Resolved", "Closed", "Completed", "Verified"), (18, 130, 94)),
+}
 
 
 class _PDF(FPDF):
@@ -743,7 +804,29 @@ def _pdf_table(pdf: _PDF, columns: list[Column], rows: list[dict]) -> None:
                 text = _text(_cell_value(r, c), c.kind, "-")
                 if len(text) > PDF_CELL_LIMIT:
                     text = text[:PDF_CELL_LIMIT - 1] + "..."
-                row.cell(_latin1(text))
+                color = STATUS_COLORS.get(text) if c.kind == "status" else None
+                row.cell(_latin1(text), style=FontFace(emphasis="BOLD", color=color) if color else None)
+
+
+def _pdf_summary(pdf: _PDF, summary: list[tuple[str, str]]) -> None:
+    """Headline figures as a row of tiles."""
+    gap, height = 3, 14
+    width = (pdf.epw - gap * (len(summary) - 1)) / len(summary)
+    top = pdf.get_y()
+    for i, (label, value) in enumerate(summary):
+        left = pdf.l_margin + i * (width + gap)
+        pdf.set_fill_color(232, 243, 246)
+        pdf.rect(left, top, width, height, style="F")
+        pdf.set_xy(left + 2, top + 1.5)
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.set_text_color(15, 111, 131)
+        pdf.cell(width - 4, 6, _latin1(value))
+        pdf.set_xy(left + 2, top + 8)
+        pdf.set_font("Helvetica", size=7.5)
+        pdf.set_text_color(82, 97, 116)
+        pdf.cell(width - 4, 4, _latin1(label))
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_xy(pdf.l_margin, top + height + 3)
 
 
 def render_pdf(meta: Meta, columns: list[Column], rows: list[dict], extra: list[Table]) -> bytes:
@@ -770,9 +853,16 @@ def render_pdf(meta: Meta, columns: list[Column], rows: list[dict], extra: list[
             pdf.multi_cell(0, 4, _latin1(note), new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(0, 0, 0)
     pdf.ln(2)
+    if meta.summary:
+        _pdf_summary(pdf, meta.summary)
+    if meta.heading:
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.cell(0, 7, _latin1(f"{meta.heading} ({len(rows)})"), new_x="LMARGIN", new_y="NEXT")
     _pdf_table(pdf, columns, rows)
     for t in extra:
         pdf.ln(4)
+        if pdf.will_page_break(24):  # keep a heading with its table
+            pdf.add_page()
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 7, _latin1(f"{t.title} ({len(t.rows)})"), new_x="LMARGIN", new_y="NEXT")
         _pdf_table(pdf, t.columns, t.rows)
@@ -780,7 +870,7 @@ def render_pdf(meta: Meta, columns: list[Column], rows: list[dict], extra: list[
 
 
 def _xlsx_sheet(writer, name: str, columns: list[Column], rows: list[dict]) -> None:
-    df = pd.DataFrame([[_cell_value(r, c) for c in columns] for r in rows], columns=[c.header for c in columns])
+    df = pd.DataFrame([[spreadsheet_safe(_cell_value(r, c)) for c in columns] for r in rows], columns=[c.header for c in columns])
     df.to_excel(writer, sheet_name=name, index=False)
     ws = writer.sheets[name]
     ws.freeze_panes = "A2"
@@ -804,8 +894,9 @@ def render_xlsx(meta: Meta, columns: list[Column], rows: list[dict], extra: list
         about = [("Report", meta.title), ("About", meta.subtitle),
                  ("Generated", f"{meta.generated_at:%Y-%m-%d %H:%M} ({meta.zone_name}) by {meta.generated_by}"),
                  ("Records", len(rows)), ("Filters", "; ".join(meta.filters) or "none (all records)")]
+        about += [("Summary", f"{label}: {value}") for label, value in meta.summary]
         about += [("Note", n) for n in meta.notes]
-        pd.DataFrame(about, columns=["Item", "Detail"]).to_excel(writer, sheet_name="About", index=False)
+        pd.DataFrame([(k, spreadsheet_safe(v)) for k, v in about], columns=["Item", "Detail"]).to_excel(writer, sheet_name="About", index=False)
         writer.sheets["About"].column_dimensions["A"].width = 12
         writer.sheets["About"].column_dimensions["B"].width = 120
     return buffer.getvalue()
@@ -816,7 +907,7 @@ def render_csv(columns: list[Column], rows: list[dict]) -> bytes:
     writer = csv.writer(out)
     writer.writerow([c.header for c in columns])
     for r in rows:
-        writer.writerow([_text(_cell_value(r, c), c.kind) for c in columns])
+        writer.writerow([spreadsheet_safe(_text(_cell_value(r, c), c.kind)) for c in columns])
     return ("﻿" + out.getvalue()).encode("utf-8")  # BOM so Excel reads UTF-8
 
 
@@ -833,9 +924,10 @@ def render(session: Session, key: str, fmt: str, filters: dict, generated_by: st
     if fmt == "csv":
         return render_csv(columns, result.rows), len(result.rows)
     meta = Meta(
-        title=f"{rt.name} Report", subtitle=f"{rt.purpose} (SRS {rt.section})", generated_by=generated_by,
+        title=rt.name if rt.featured else f"{rt.name} Report", subtitle=f"{rt.purpose} (SRS {rt.section})", generated_by=generated_by,
         generated_at=ctx.local_now(), zone_name=getattr(ctx.zone, "key", "UTC"),
         filters=describe_filters(session, key, filters), notes=result.notes,
+        summary=result.summary, heading=result.heading,
     )
     renderer = render_pdf if fmt == "pdf" else render_xlsx
     return renderer(meta, columns, result.rows, result.extra), len(result.rows)

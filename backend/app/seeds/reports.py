@@ -14,24 +14,25 @@ from app.services import audit, reporting
 
 # (user, report, format, filters)
 RUNS = [
+    ("compliance@rswitch.rw", "network_compliance", "pdf", {}),
     ("compliance@rswitch.rw", "compliance_summary", "pdf", {"status": "Overdue"}),
     ("compliance@rswitch.rw", "incidents", "xlsx", {}),
     ("admin@rswitch.rw", "integration_health", "pdf", {}),
-    ("business@rswitch.rw", "participant_performance", "xlsx", {}),
-    ("business@rswitch.rw", "inclusion", "pdf", {}),
+    ("compliance@rswitch.rw", "participant_performance", "xlsx", {}),
+    ("compliance@rswitch.rw", "inclusion", "pdf", {}),
     ("compliance.lead@rswitch.rw", "governance_action_items", "pdf", {"status": "Overdue"}),
 ]
 # (user, name, report, format, frequency, filters)
 SCHEDULES = [
     ("compliance@rswitch.rw", "Daily overdue compliance", "compliance_summary", "xlsx", "Daily", {"status": "Overdue"}),
-    ("business@rswitch.rw", "Weekly participant performance", "participant_performance", "pdf", "Weekly", {}),
-    ("business.lead@rswitch.rw", "Monthly financial inclusion", "inclusion", "pdf", "Monthly", {}),
+    ("compliance@rswitch.rw", "Weekly participant performance", "participant_performance", "pdf", "Weekly", {}),
+    ("compliance.lead@rswitch.rw", "Monthly financial inclusion", "inclusion", "pdf", "Monthly", {}),
 ]
 # (user, name, report, format, filters, shared)
 TEMPLATES = [
     ("compliance@rswitch.rw", "Overdue SACCO obligations", "compliance_summary", "xlsx",
      {"institution_type": "SACCO", "status": "Overdue"}, True),
-    ("business@rswitch.rw", "Kigali commercial banks", "participant_performance", "pdf",
+    ("compliance@rswitch.rw", "Kigali commercial banks", "participant_performance", "pdf",
      {"institution_type": "Commercial Bank", "region": "Kigali City"}, False),
 ]
 

@@ -16,6 +16,7 @@ from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
 from app.core.permissions import FORBIDDEN, has_cap, require_cap
+from app.core.security import granted_scopes
 from app.db import get_session
 from app.models.admin import ReportRun, ReportSchedule, ReportTemplate
 from app.models.document import ComplianceDocument, RequiredDocumentType
@@ -34,6 +35,8 @@ router = APIRouter(prefix="/reports", tags=["Reports"])
 
 view = require_cap("reports.view")
 schedule_cap = require_cap("reports.schedule")
+# Also open to automation keys, for Option 1 reports.
+automatable = require_cap("reports.view", scope="reports:generate")
 
 NOT_FOUND = "The requested record could not be found."
 
@@ -53,10 +56,23 @@ def _report_key(key: str, field: str = "report") -> str:
     return key
 
 
-def _format(fmt: str) -> str:
-    if fmt not in reporting.MEDIA:
-        raise validation_error([problem("format", "allowed_values", "Format must be pdf, xlsx or csv.")])
+def _format(key: str, fmt: str) -> str:
+    formats = reporting.REPORT_TYPES[key].formats
+    if fmt not in formats:
+        raise validation_error([problem("format", "allowed_values", f"Format must be one of: {', '.join(formats)}.")])
     return fmt
+
+
+def _may_generate(request: Request, user: User, key: str) -> bool:
+    if granted_scopes(request) is not None:
+        return key in reporting.AUTOMATION_REPORTS
+    return reporting.can_generate(user, key)
+
+
+def _may_view(request: Request, user: User, key: str) -> bool:
+    if granted_scopes(request) is not None:
+        return key in reporting.AUTOMATION_REPORTS
+    return reporting.can_view(user, key)
 
 
 def _filters(session: Session, key: str, raw: Optional[dict]) -> dict:
@@ -70,7 +86,7 @@ def _filters(session: Session, key: str, raw: Optional[dict]) -> dict:
 
 @router.get("/types")
 def report_types(session: Session = Depends(get_session), user: User = Depends(view)):
-    """The six §14 report types with their columns, filters (and options) and
+    """The report types with their columns, filters (and options) and
     what this user may do with each; plus the option lists for the filters."""
     types = []
     for rt in reporting.REPORT_TYPES.values():
@@ -78,7 +94,8 @@ def report_types(session: Session = Depends(get_session), user: User = Depends(v
             "key": rt.key, "name": rt.name, "section": rt.section, "purpose": rt.purpose,
             "columns": [c.header for c in rt.columns], "filters": list(rt.filters),
             "status_label": rt.status_label, "status_options": list(rt.status_options), "date_basis": rt.date_basis,
-            "note": rt.note, "formats": reporting.FORMATS,
+            "note": rt.note, "formats": list(rt.formats), "required_filters": list(rt.required),
+            "featured": rt.featured, "extended": rt.extended,
             "generate_roles": sorted(r.value for r in rt.generate), "view_roles": sorted(r.value for r in rt.view),
             "can_generate": reporting.can_generate(user, rt.key), "can_view": reporting.can_view(user, rt.key),
             "can_schedule": reporting.can_generate(user, rt.key) and has_cap(user, "reports.schedule"),
@@ -130,7 +147,7 @@ def create_schedule(body: ScheduleIn, request: Request, session: Session = Depen
     key = _report_key(body.report)
     if not reporting.can_generate(user, key):
         raise _forbidden()
-    fmt = _format(body.format)
+    fmt = _format(key, body.format)
     if body.frequency not in reporting.FREQUENCIES:
         raise validation_error([problem("frequency", "allowed_values", "Frequency must be Daily, Weekly or Monthly.")])
     filters = _filters(session, key, body.filters)
@@ -212,7 +229,7 @@ def create_template(body: TemplateIn, request: Request, session: Session = Depen
                                                          ReportTemplate.name == name)).first()
     if clash is not None:
         raise HTTPException(status_code=409, detail="You already have a template with this name for this report.")
-    template = ReportTemplate(name=name, report=key, filters=_filters(session, key, body.filters), format=_format(body.format),
+    template = ReportTemplate(name=name, report=key, filters=_filters(session, key, body.filters), format=_format(key, body.format),
                               owner_id=user.id, owner_name=_who(user), shared=body.shared)
     session.add(template)
     session.commit()
@@ -334,13 +351,13 @@ def history(
 
 @router.post("/generate", status_code=202)
 def generate(body: GenerateIn, request: Request, background: BackgroundTasks, session: Session = Depends(get_session),
-             user: User = Depends(view)):
+             user: User = Depends(automatable)):
     """§19.6 generate: queued and rendered off the request (§17.3). Poll
     GET /reports/{id} until Completed, then download."""
     key = _report_key(body.report)
-    if not reporting.can_generate(user, key):
+    if not _may_generate(request, user, key):
         raise _forbidden()
-    fmt = _format(body.format)
+    fmt = _format(key, body.format)
     raw = dict(body.filters or {})
     if body.template_id is not None:
         template = session.get(ReportTemplate, body.template_id)
@@ -356,24 +373,24 @@ def generate(body: GenerateIn, request: Request, background: BackgroundTasks, se
     return reporting.run_out(session, run, user)
 
 
-def _visible_run(session: Session, run_id: int, user: User) -> ReportRun:
+def _visible_run(request: Request, session: Session, run_id: int, user: User) -> ReportRun:
     run = session.get(ReportRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    if not reporting.can_view(user, run.report):
+    if not _may_view(request, user, run.report):
         raise _forbidden()
     return run
 
 
 @router.get("/{run_id}")
-def get_run(run_id: int, session: Session = Depends(get_session), user: User = Depends(view)):
-    return reporting.run_out(session, _visible_run(session, run_id, user), user)
+def get_run(run_id: int, request: Request, session: Session = Depends(get_session), user: User = Depends(automatable)):
+    return reporting.run_out(session, _visible_run(request, session, run_id, user), user)
 
 
 @router.get("/{run_id}/download")
-def download(run_id: int, request: Request, session: Session = Depends(get_session), user: User = Depends(view)):
+def download(run_id: int, request: Request, session: Session = Depends(get_session), user: User = Depends(automatable)):
     """§19.6 download — for anyone who may view this report type (§14)."""
-    run = _visible_run(session, run_id, user)
+    run = _visible_run(request, session, run_id, user)
     if run.status != "Completed" or not run.storage_key:
         raise HTTPException(status_code=409, detail="This report has no file yet." if run.status in ("Queued", "Running")
                             else "This report failed to generate; generate it again.")
