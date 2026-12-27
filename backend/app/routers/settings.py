@@ -310,10 +310,13 @@ def list_scopes(user: User = Depends(get_current_user)):
 
 
 @router.get("/api-keys")
-def list_keys(session: Session = Depends(get_session), _: User = Depends(require_cap("settings.view"))):
-    """Masked only; the full key is shown once, at creation."""
+def list_keys(session: Session = Depends(get_session), user: User = Depends(get_current_user)):
+    """Masked keys: every key with settings.view, otherwise the user's own."""
+    query = select(ApiKey).order_by(ApiKey.created_at.desc())
+    if not has_cap(user, "settings.view"):
+        query = query.where(ApiKey.user_id == user.id)
     owners = {u.id: u.email for u in session.exec(select(User)).all()}
-    return [_key_out(k, owners.get(k.user_id, "")) for k in session.exec(select(ApiKey).order_by(ApiKey.created_at.desc())).all()]
+    return [_key_out(k, owners.get(k.user_id, "")) for k in session.exec(query).all()]
 
 
 @router.post("/api-keys")
@@ -338,9 +341,9 @@ def create_key(body: ApiKeyBody, request: Request, session: Session = Depends(ge
 
 @router.delete("/api-keys/{key_id}")
 def revoke_key(key_id: int, request: Request, session: Session = Depends(get_session),
-               admin: User = Depends(require_cap("settings.manage"))):
+               admin: User = Depends(get_current_user)):
     key = session.get(ApiKey, key_id)
-    if not key:
+    if not key or (key.user_id != admin.id and not has_cap(admin, "settings.manage")):
         raise HTTPException(status_code=404, detail="The requested record could not be found.")
     if key.is_active:
         key.is_active = False

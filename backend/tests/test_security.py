@@ -220,6 +220,18 @@ def test_key_loses_rights_when_its_creator_does():
     assert client().get("/audit-log/verify", headers=key).status_code == 200
 
 
+def test_creator_lists_and_revokes_only_their_own_keys():
+    mine, theirs = make_key("compliance:read"), make_key("compliance:read", email=TECHNICAL)
+    listed = client().get("/settings/api-keys", headers=h(COMPLIANCE)).json()
+    assert listed and {k["owner"] for k in listed} == {COMPLIANCE}
+    everything = client().get("/settings/api-keys", headers=h(TECHNICAL)).json()
+    other = next(k["id"] for k in everything if k["owner"] == TECHNICAL and k["is_active"])
+    assert client().delete(f"/settings/api-keys/{other}", headers=h(COMPLIANCE)).status_code == 404
+    assert client().delete(f"/settings/api-keys/{listed[0]['id']}", headers=h(COMPLIANCE)).status_code == 200
+    assert client().get("/compliance/documents", headers=mine).status_code == 401
+    assert client().get("/compliance/documents", headers=theirs).status_code == 200
+
+
 def test_scoped_key_is_named_in_the_audit_log():
     client().post("/reports/generate", headers=make_key("reports:generate"), json={"report": "incidents"})
     with Session(engine) as s:
