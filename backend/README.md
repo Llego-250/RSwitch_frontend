@@ -1,53 +1,61 @@
 # RDIP Backend
 
-FastAPI backend for the RSwitch Data Intelligence Platform (RDIP) v1 — scoped
-to four modules: Data Ingestion, Integrations Monitor, Compliance Document
-Repository, and Reporting & Issue Tracking. AI/ML detection, automated API
-pulls, financial inclusion analytics, and governance are explicitly out of
-scope for this service.
+The API of the RSwitch Data Intelligence Platform, Option 1: compliance documents, data returns, reviews, incidents, audit log and reports. The project overview is in the root `README.md`; installing on a server is in `Documents/Handover_Guide.md`.
 
 ## Stack
 
-FastAPI + SQLModel (SQLAlchemy + Pydantic) + PostgreSQL + MinIO (file
-storage) + APScheduler (the one automated job: flagging overdue
-integrations). No message broker — batch file upload doesn't need one.
+FastAPI, SQLModel and Alembic on PostgreSQL. Files go to MinIO, or to a local folder in development. APScheduler runs the background jobs inside the API process, so **run one API process only**. SQLite works for development and tests.
 
-## Structure-agnostic ingestion
-
-Per-FSP file schemas live in the `IngestionTemplate` / `TemplateColumn`
-tables, edited via the `/templates` API — adding a new participant's format
-is a data change, not a deploy. `app/services/ingestion.py` reads `.csv` and
-`.xlsx` today; adding a new file format means adding a reader function there,
-without touching the validation logic that runs against the template.
+| Path | Content |
+|---|---|
+| `app/routers/` | HTTP endpoints, grouped by area |
+| `app/services/` | Rules, reports, scheduled jobs |
+| `app/core/` | Sign-in, permissions, encryption, audit chain |
+| `app/models/` | Database tables |
+| `app/seeds/`, `app/seed_demo.py` | Demo data |
+| `alembic/` | Database migrations |
+| `tests/` | Test suite |
 
 ## Quickstart
 
-From the repo root: `docker compose up` (see the root `docker-compose.yml`)
-brings up this service alongside the frontend, Postgres, and MinIO.
-
-Standalone:
-
 ```bash
-cp .env.example .env   # then set JWT_SECRET (32+ random characters)
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt    # Windows: .venv\Scripts\pip
+cp .env.example .env                             # then set JWT_SECRET
+.venv/bin/python -m app.seed_demo                # optional demo data
+.venv/bin/uvicorn app.main:app --reload
 ```
 
-Without Docker/MinIO, set `STORAGE_BACKEND=local` in `.env` and uploaded
-files are stored on disk under `LOCAL_STORAGE_DIR`. Seed demo data with
-`python -m app.seed_demo` (staff logins: `admin@`, `compliance@`,
-`compliance.lead@`, `management@`, `management.lead@rswitch.rw` — all
-`Rdip-Demo-2026!`). Participant institutions never log in.
+Without PostgreSQL and MinIO, set `DATABASE_URL=sqlite:///./rdip-dev.db` and `STORAGE_BACKEND=local` in `.env`.
 
-The web app (repo root, `npm run dev` on :5173) talks to this API at
-`VITE_API_URL` (default `http://localhost:8000`); keep its origin in
-`CORS_ORIGINS`.
-
-- API docs (Swagger UI): http://localhost:8000/docs
+- API documentation: http://localhost:8000/docs
 - Health check: http://localhost:8000/health
 
-A default admin user (`admin@rswitch.rw` / `Rdip-Demo-2026!`) is seeded on first
-startup — change the password immediately in anything beyond local dev.
+The web application calls this API at `VITE_API_URL`. Keep its address in `CORS_ORIGINS`.
+
+**Demo accounts**, all with the password `Rdip-Demo-2026!`:
+
+| Account | Role |
+|---|---|
+| `admin@rswitch.rw` | Technical / Admin |
+| `compliance@rswitch.rw` | Compliance |
+| `compliance.lead@rswitch.rw` | Senior Compliance |
+| `management@rswitch.rw`, `management.lead@rswitch.rw` | Management, read-only |
+
+An empty database gets only `admin@rswitch.rw` with that password. Change it at once outside development.
+
+## Tests
+
+```bash
+python -m pytest                    # seeds a temporary database first
+python -m pytest --cov=app          # with coverage
+```
+
+Set `DATABASE_URL` to run them on PostgreSQL, as CI does.
+
+## File formats
+
+The expected columns of each data return are rows in `IngestionTemplate` and `TemplateColumn`, edited through `/templates`. A new format is a data change, not a release.
 
 ## Migrations
 
@@ -125,11 +133,7 @@ numbered, fictional names and simulated documents. With `false` they get their
 real names and **no** compliance data, so nothing invented is attached to a
 real institution.
 
-## Data model
+## Data model notes
 
-`Participant` carries `is_active` (trading eligibility) — this is never read
-by or confused with `Integration.status` (Connected/Degraded/Disconnected/
-Maintenance), which lives in its own table. `ComplianceDocument.status` is
-never stored: `app/services/compliance.py` derives it from `expiry_date` at
-read time, and "Missing" is the absence of a row for a required
-`RequiredDocumentType`, not a stored value either.
+- `Participant.is_active` is the institution's own status. Failed integrations and expired documents never change it.
+- A document's status (On File, Expiring Soon, Expired) is calculated from its expiry date when read. Missing means no file exists for a required type.
