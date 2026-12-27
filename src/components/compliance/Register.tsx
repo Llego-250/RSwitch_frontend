@@ -1,7 +1,7 @@
 // Compliance Register (REQ-COMP-001/002, §10.3): every obligation per
 // participant with its current cycle's status, the cycle history behind it
 // (§11.4, REQ-COMP-009), and the create/edit form (§11.4: a new due date must
-// be in the future). Compliance manages; Business and Technical/Admin view.
+// be in the future). Compliance manages; Management and Technical/Admin view.
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";

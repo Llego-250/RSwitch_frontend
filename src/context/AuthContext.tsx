@@ -45,7 +45,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Per tab: a token never outlives its browser tab.
 const STORAGE_KEY = "rdip_auth_session";
+const SIGNED_OUT_KEY = "rdip_signed_out";
 const DEVICES_KEY = "rdip_trusted_devices";
 /** Read once by the login page to explain why the user was signed out. */
 export const LOGOUT_NOTICE_KEY = "rdip_logout_notice";
@@ -54,7 +56,7 @@ const DEFAULT_TIMEOUT = 30;
 const ROLE_MAP: Record<BackendRole, Role> = {
   "Technical / Admin": "technical",
   Compliance: "compliance",
-  Business: "business",
+  Management: "management",
 };
 
 function toProfile(me: Me): UserProfile {
@@ -62,7 +64,7 @@ function toProfile(me: Me): UserProfile {
     id: me.email,
     email: me.email,
     fullName: me.full_name || me.email,
-    role: ROLE_MAP[me.role] ?? "business",
+    role: ROLE_MAP[me.role] ?? "management",
     roleTitle: me.role,
     institution: "RSwitch HQ",
     mfaEnabled: me.mfa_enabled,
@@ -77,7 +79,8 @@ type Saved = { user: UserProfile | null; token: string | null; timeout?: number 
 
 function loadSession(): Saved {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY); // tokens saved by earlier versions
+    const saved = sessionStorage.getItem(STORAGE_KEY);
     if (saved) return JSON.parse(saved);
   } catch (e) {
     console.error("Failed to parse saved session", e);
@@ -105,6 +108,14 @@ function saveTrustedDevice(email: string, token: string) {
   }
 }
 
+function broadcastSignOut() {
+  try {
+    localStorage.setItem(SIGNED_OUT_KEY, String(Date.now()));
+  } catch {
+    /* storage unavailable: other tabs time out on their own */
+  }
+}
+
 const ACTIVITY_EVENTS = [
   "mousemove",
   "mousedown",
@@ -129,9 +140,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (user && token) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token, timeout: timeoutMinutes }));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ user, token, timeout: timeoutMinutes }));
     } else {
-      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_KEY);
     }
   }, [user, token, timeoutMinutes]);
 
@@ -140,7 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setMfaToken(null);
     setMfaPending(false);
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     // Nothing fetched for this user may be shown to the next one.
     queryClient.clear();
   }, [queryClient]);
@@ -160,6 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
       void api.logout(current);
+      if (reason === "manual") broadcastSignOut();
       clearState();
     },
     [clearState, timeoutMinutes],
@@ -174,7 +186,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const onSetupRequired = () => setUser((u) => (u ? { ...u, mfaSetupRequired: true } : u));
     // Signed out in another tab.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && !e.newValue) clearState();
+      if (e.key !== SIGNED_OUT_KEY || !e.newValue) return;
+      if (tokenRef.current) void api.logout(tokenRef.current);
+      clearState();
     };
     window.addEventListener("rdip:unauthorized", onUnauthorized);
     window.addEventListener("rdip:mfa-setup-required", onSetupRequired);

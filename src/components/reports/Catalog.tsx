@@ -1,4 +1,4 @@
-// REQ-RPT-001: the six report types with their §14 purpose and columns, and
+// REQ-RPT-001: the report types with their §14 purpose and columns, and
 // what the signed-in role may do with each (§14 per-report permissions, as
 // the API reports them).
 import { CalendarClock, Download, Eye, Lock } from "lucide-react";
@@ -48,6 +48,11 @@ export function Catalog({
             <div>
               <h3 className="font-bold text-sm text-[#172033] dark:text-white">{t.name}</h3>
               <span className="text-[10.5px] font-mono text-[#7B8798]">SRS {t.section}</span>
+              {t.featured && (
+                <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-[#E7F5F8] px-2 py-0.5 text-[10px] font-semibold text-[#168FA8]">
+                  Audit report
+                </span>
+              )}
             </div>
             <Access type={t} />
           </div>

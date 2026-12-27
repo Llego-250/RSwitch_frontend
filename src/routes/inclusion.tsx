@@ -166,7 +166,7 @@ function Inclusion() {
           )}
           {!canExport && (
             <span className="ml-auto text-[11px] text-[#526174] dark:text-slate-400 inline-flex items-center gap-1">
-              <Lock className="h-3.5 w-3.5" /> Export is available to Business users
+              <Lock className="h-3.5 w-3.5" /> Export is available to Compliance users
             </span>
           )}
         </div>

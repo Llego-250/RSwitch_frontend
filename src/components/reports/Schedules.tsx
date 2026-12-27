@@ -40,9 +40,7 @@ export function Schedules({ canSchedule, onNew }: { canSchedule: boolean; onNew:
             New schedule
           </SmallButton>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">
-            Scheduling is for Compliance and Business users (SRS §12.1)
-          </span>
+          <span className="text-[11px] text-[#7B8798]">Scheduling is for Compliance users</span>
         )
       }
     >

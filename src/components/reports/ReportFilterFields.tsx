@@ -20,6 +20,7 @@ export function ReportFilterFields({
   const o = catalog.options;
   const has = (k: keyof ReportFilters) => type.filters.includes(k);
   const set = (patch: ReportFilters) => onChange({ ...value, ...patch });
+  const required = (k: keyof ReportFilters) => type.required_filters.includes(k);
   const err = (k: string) => errors[`filters.${k}`] ?? errors[k];
 
   const select = (
@@ -29,7 +30,7 @@ export function ReportFilterFields({
     numeric = false,
   ) =>
     has(key) && (
-      <Field label={label} error={err(key)}>
+      <Field label={required(key) ? `${label} (required)` : label} error={err(key)}>
         <select
           value={value[key] === undefined ? "" : String(value[key])}
           onChange={(e) =>
@@ -44,7 +45,7 @@ export function ReportFilterFields({
           }
           className={inputCls}
         >
-          <option value="">All</option>
+          <option value="">{required(key) ? "Choose…" : "All"}</option>
           {options.map((x) => (
             <option key={x.value} value={x.value}>
               {x.label}

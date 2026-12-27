@@ -69,6 +69,7 @@ export function ReportDialog({
   function chooseReport(key: string) {
     setReport(key);
     setFilters({});
+    setFormat("pdf");
     setError(null);
     setRun(null);
   }
@@ -134,7 +135,7 @@ export function ReportDialog({
       >
         <p className="text-sm text-[#526174]">
           {mode === "schedule"
-            ? "Your role can't schedule reports (SRS §12.1: Compliance and Business users)."
+            ? "Your role can't schedule reports (Compliance users only)."
             : "Your role can't generate any report type (SRS §14)."}
         </p>
       </GovModal>

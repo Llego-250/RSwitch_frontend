@@ -48,7 +48,7 @@ export const Route = createFileRoute("/compliance")({
 
 // SRS §5.8 Compliance Monitoring. Compliance manages the register, reviews
 // submissions and runs incidents; Compliance and Technical/Admin upload files
-// on a participant's behalf; Business and Technical/Admin otherwise view
+// on a participant's behalf; Management and Technical/Admin otherwise view
 // (§12.1). The API enforces this; the page only hides controls.
 function Compliance() {
   const { role } = useRole();

@@ -133,7 +133,7 @@ export function idleSeconds(): number {
 
 export function getToken(): string | null {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = sessionStorage.getItem(STORAGE_KEY);
     return saved ? (JSON.parse(saved).token ?? null) : null;
   } catch {
     return null;
