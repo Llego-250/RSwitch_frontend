@@ -73,10 +73,57 @@ A key never exceeds its creator's role. Technical/Admin creates keys under
 |---|---|
 | `audit:verify` | `GET /audit-log/verify?anchor=<head hash saved earlier>` |
 | `reports:generate` | `POST /reports/generate`, `GET /reports/{id}`, `GET /reports/{id}/download` for the three audit reports |
-| `compliance:read` | `GET /compliance/calendar`, `GET /compliance/documents` |
+| `compliance:read` | `GET /compliance/calendar`, `GET /compliance/documents`, `GET /compliance/expiring-summary` |
 
 A new endpoint opts in with `require_cap("<capability>", scope="<scope>")`;
 scoped keys are refused everywhere else.
+
+## Compliance controls
+
+*Settings* keys, changed by Technical/Admin with `PUT /settings/{key}`:
+
+| Key | Default | Effect |
+|---|---|---|
+| `compliance.expiring_soon_days` | 60 | When a document counts as Expiring Soon |
+| `compliance.maker_checker` | on | The uploader can't review their own file (`403`, code `maker_checker`), and every document needs a review |
+| `email_policy.internal_only` | off | Email goes to RDIP users only, never to institutions |
+| `upload_guard.national_id`, `.payment_card` | `block` | The upload is refused |
+| `upload_guard.phone` | `flag` | The file is stored and the finding shown to the reviewer |
+
+Uploads are checked by content, not name: PDF, DOCX, XLSX or CSV for documents;
+CSV, XLSX or XML for returns. A SHA-256 checksum is kept. Scanned images have
+no text to search, so they are marked `Not readable` for the reviewer.
+
+A document type can apply to chosen institution types only. When a *critical*
+document expires, an incident is opened; the participant's status never changes.
+
+## Webhooks (n8n)
+
+Set `WEBHOOK_URL` and `WEBHOOK_SECRET`. Events: `document.submitted`,
+`document.approved`, `document.rejected`, `participant.created`. They are stored
+with the change itself and delivered within about 15 seconds, then retried after
+1, 5, 30 and 120 minutes. Redirects are not followed.
+
+`X-RDIP-Signature` is `sha256=` plus the HMAC-SHA256 of the raw body. Compare it
+in constant time before trusting the body, and use `X-RDIP-Delivery` to ignore
+repeats. `contact_email` is empty while `email_policy.internal_only` is on.
+
+`GET /compliance/expiring-summary` (scope `compliance:read`) lists expired,
+expiring and missing documents for a digest.
+
+## Extended modules
+
+Governance, AI alerts, financial inclusion and the pipeline monitor answer 404
+until `RDIP_ENABLE_EXTENDED_MODULES=true`. Keep it equal to
+`VITE_FEATURE_EXTENDED` in the frontend.
+
+## Demo data
+
+`python -m app.seed_demo` also adds the 22 connected institutions and 30
+simulated district SACCOs. With `DEMO_ANONYMIZE=true` (default) the 22 get
+numbered, fictional names and simulated documents. With `false` they get their
+real names and **no** compliance data, so nothing invented is attached to a
+real institution.
 
 ## Data model
 
