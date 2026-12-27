@@ -68,7 +68,7 @@ def today() -> date:
 def create_requirement(participant_id: int, *, template_id=None, doc_type_id=None, kind="Data Return", frequency="Monthly",
                        due: date | None = None, name: str = "Monthly transaction return", email: str = COMPLIANCE):
     return c().post("/compliance/requirements", headers=h(email), json={
-        "participant_id": participant_id, "requirement_name": name, "regulatory_reference": "BNR Directive 07/2024",
+        "participant_id": participant_id, "requirement_name": name, "regulatory_reference": "Law 061/2021",
         "kind": kind, "template_id": template_id, "doc_type_id": doc_type_id, "frequency": frequency,
         "due_date": (due or today() + timedelta(days=10)).isoformat()})
 
@@ -133,7 +133,7 @@ def test_due_date_must_be_future_and_manage_is_compliance_only():
     r = create_requirement(participant["id"], template_id=template["id"])
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["submission_status"] == "Pending" and len(body["cycles"]) == 1 and body["regulatory_reference"] == "BNR Directive 07/2024"
+    assert body["submission_status"] == "Pending" and len(body["cycles"]) == 1 and body["regulatory_reference"] == "Law 061/2021"
     assert create_requirement(participant["id"], template_id=template["id"]).status_code == 409  # same name, still active
     # Management and Technical view the register.
     rows = c().get(f"/compliance/requirements?participant_id={participant['id']}", headers=h(TECHNICAL)).json()

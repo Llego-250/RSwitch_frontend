@@ -32,9 +32,9 @@ from app.services.ingestion import aggregate, identity_fields, read_rows, valida
 from app.storage import put_file
 
 REVIEWER = "Compliance Officer"
-TX_REF = "BNR Directive 07/2024 — payment transaction reporting"
-FIN_REF = "BNR Directive 07/2024 — financial inclusion data"
-PRU_REF = "BNR Regulation 02/2023 — prudential reporting"
+TX_REF = "Law 061/2021 — payment system oversight"
+FIN_REF = "RSwitch internal rule — financial inclusion data"
+PRU_REF = "Regulation 74/2023 — payment service providers"
 LICENCE_REF = "BNR licensing regulation — annual licence renewal"
 INFOSEC_REF = "BNR cybersecurity directive — annual certification"
 UAT_REF = "RSwitch participation rules — onboarding UAT"

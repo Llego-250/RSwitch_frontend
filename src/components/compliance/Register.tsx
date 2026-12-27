@@ -694,7 +694,7 @@ export function RequirementForm({
     if (participantId === "") local.participant_id = "Choose the responsible participant.";
     if (!name.trim()) local.requirement_name = "Name the requirement.";
     if (!reference.trim())
-      local.regulatory_reference = "Give the regulatory reference, e.g. BNR Directive 07/2024.";
+      local.regulatory_reference = "Give the regulatory reference, e.g. Law 061/2021.";
     if (kind === "Data Return" && templateId === "")
       local.template_id = "Choose the expected schema files are validated against.";
     if (kind === "Document" && docTypeId === "")
@@ -759,7 +759,7 @@ export function RequirementForm({
             className={inputCls}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
-            placeholder="e.g. BNR Directive 07/2024"
+            placeholder="e.g. Law 061/2021"
           />
         </Field>
       </div>

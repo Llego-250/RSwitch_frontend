@@ -199,7 +199,7 @@ def create_requirement(body: RequirementIn, request: Request, session: Session =
         problems.append(problem("requirement_name", "required", "Name the requirement."))
     reference = (body.regulatory_reference or "").strip()
     if not reference:
-        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. BNR Directive 07/2024."))
+        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. Law 061/2021."))
     if body.kind not in svc.KINDS:
         problems.append(problem("kind", "allowed_values", "Choose Data Return or Document."))
     else:
@@ -254,7 +254,7 @@ def update_requirement(requirement_id: int, body: RequirementIn, request: Reques
         if not (data["requirement_name"] or "").strip():
             problems.append(problem("requirement_name", "required", "Name the requirement."))
     if "regulatory_reference" in data and not (data["regulatory_reference"] or "").strip():
-        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. BNR Directive 07/2024."))
+        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. Law 061/2021."))
     if "frequency" in data and data["frequency"] not in svc.FREQUENCIES:
         problems.append(problem("frequency", "allowed_values", "Choose Monthly, Quarterly, Annual or Ad hoc."))
     if "template_id" in data or "doc_type_id" in data:
