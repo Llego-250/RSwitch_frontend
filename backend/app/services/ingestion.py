@@ -7,6 +7,7 @@ Error and warning entries name a row and a column and describe the rule —
 they never quote cell values, so they are safe to show in the pipeline
 monitor (REQ-PIPE-010)."""
 
+import hashlib
 import io
 import re
 from dataclasses import dataclass, field
@@ -299,6 +300,8 @@ def ingest_upload(
     uploaded_by: str,
     requirement_id: Optional[int] = None,
     replaces_submission_id: Optional[int] = None,
+    uploaded_by_id: Optional[int] = None,
+    pii_findings: Optional[dict] = None,
 ) -> UploadOutcome:
     """Validate a file a participant sent offline and record it. Pass →
     "Submitted" and a pipeline job is queued; fail → "Validation Failed"
@@ -333,6 +336,9 @@ def ingest_upload(
         filename=canonical_filename,
         storage_key=storage_key,
         uploaded_by=uploaded_by,
+        uploaded_by_id=uploaded_by_id,
+        checksum_sha256=hashlib.sha256(data).hexdigest(),
+        pii_findings=pii_findings or {},
         result=SubmissionResult.passed if passed else SubmissionResult.failed,
         status="Submitted" if passed else "Validation Failed",
         records_received=records,
