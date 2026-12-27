@@ -17,7 +17,8 @@ from openpyxl import Workbook
 from pydantic import ValidationError
 from sqlmodel import Session, select
 
-from tests.pipeline_support import COMPLIANCE, GOOD_ROWS, MANAGEMENT, TECHNICAL, client, csv_bytes, h, make_participant, setup_manual
+from tests.pipeline_support import (COMPLIANCE, GOOD_ROWS, MANAGEMENT, TECHNICAL, client, csv_bytes, h, make_participant,
+                                    make_source, make_template, setup_manual, wait_job)
 from tests.pipeline_support import upload as upload_return
 
 from app import main
@@ -30,7 +31,7 @@ from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.webhook import WebhookDelivery
 from app.seeds import network
-from app.services import compliance as svc, compliance_jobs, incidents, notify, upload_guard, webhooks
+from app.services import compliance as svc, compliance_jobs, incidents, notify, pipeline_runner, upload_guard, webhooks
 from app.services.settings_store import get_setting, put_setting
 
 LEAD = "compliance.lead@rswitch.rw"
@@ -402,6 +403,40 @@ def test_identity_and_card_numbers_are_blocked(name, content, kind):
         event = s.exec(select(AuditEvent).where(AuditEvent.action == "UPLOAD_BLOCKED").order_by(AuditEvent.id.desc())).first()
     for text in (error["message"], event.resource):
         assert "1990" not in text and "4111" not in text
+
+
+def test_hidden_personal_data_is_found():
+    """Values a plain text search would miss."""
+    digits = NATIONAL_ID.replace(" ", "")
+    escaped = "".join(f"&#{ord(c)};" for c in digits)
+    for body in (f"<r><id>{escaped}</id></r>", f'<r id="{escaped}"/>', f"<r><!-- {digits} --></r>", f"<r><id>{digits}</r>"):
+        assert upload_guard._scan("xml", body.encode())[0] == {"national_id": 1}, body
+    with zipfile.ZipFile(io.BytesIO(xlsx(digits))) as source:
+        parts = {n: source.read(n) for n in source.namelist()}
+    sheet = "xl/worksheets/sheet1.xml"
+    assert b'ref="A1:B1"' in parts[sheet]
+    parts[sheet] = parts[sheet].replace(b'ref="A1:B1"', b'ref="A1:A1"')
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+    assert upload_guard._scan("xlsx", out.getvalue())[0] == {"national_id": 1}
+
+
+def test_pulled_data_with_personal_data_is_not_stored():
+    participant = make_participant()
+    template = make_template(participant["id"])
+    source = make_source(participant["id"], template["id"], integration_mode="Automated API", endpoint_url="http://testserver/feed",
+                         auth_type="API Key", credentials={"api_key": "test-key"})
+    leaked = csv_bytes([*GOOD_ROWS, f"{NATIONAL_ID.replace(' ', '')},2026-09-04,100,POS"])
+    original, pipeline_runner.fetch = pipeline_runner.fetch, lambda *_: (200, "text/csv", leaked)
+    try:
+        job = wait_job(client().post(f"/integrations/{source['id']}/sync", headers=h(TECHNICAL)).json()["id"])
+    finally:
+        pipeline_runner.fetch = original
+    assert job["status"] == "Failed" and "national ID" in job["summary"] and "1990" not in job["summary"], job
+    with Session(engine) as s:
+        assert not s.exec(select(Submission).where(Submission.participant_id == participant["id"])).all()
 
 
 def test_phone_numbers_are_flagged_for_the_reviewer():

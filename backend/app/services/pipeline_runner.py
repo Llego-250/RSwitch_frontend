@@ -14,7 +14,6 @@ row numbers — never row values (REQ-PIPE-010).
 The worker runs inside the API process, so v1 assumes a single API process
 (§17.6.3 single-server deployment)."""
 
-import hashlib
 import json
 import logging
 import queue
@@ -565,8 +564,14 @@ class _Run:
 
     def record_pulled(self, data: bytes, filename: str, errors: list, warnings: list, records: int,
                       template_id: Optional[int] = None) -> None:
+        from app.services import audit, upload_guard
         from app.storage import put_file
 
+        try:
+            checked = upload_guard.scan(self.session, filename, data)
+        except upload_guard.PersonalDataBlocked as blocked:
+            audit.record(self.session, "UPLOAD_BLOCKED", f"JOB-{self.job.id} {self.integration.source_name}: {blocked}", status="WARNING")
+            raise JobFailed(f"The data contains {blocked} and was not stored (Law 058/2021)") from None
         ext = ingestion.file_extension(filename)
         key = f"submissions/{self.participant.id}/{uuid4()}-{filename}"
         put_file(key, data, ingestion.CONTENT_TYPES.get(ext, "application/octet-stream"))
@@ -585,7 +590,7 @@ class _Run:
         submission = Submission(
             participant_id=self.participant.id, integration_id=self.integration.id, template_id=template_id,
             requirement_id=requirement_id, period=datetime.utcnow().strftime("%d %B %Y"), filename=filename,
-            storage_key=key, uploaded_by="Automated API sync", checksum_sha256=hashlib.sha256(data).hexdigest(),
+            storage_key=key, uploaded_by="Automated API sync", checksum_sha256=checked.checksum, pii_findings=checked.findings,
             result=SubmissionResult.failed if errors else SubmissionResult.passed,
             status="Validation Failed" if errors else "Submitted", records_received=records,
             error_count=len(errors), errors=errors[: ingestion.MAX_STORED_ISSUES],

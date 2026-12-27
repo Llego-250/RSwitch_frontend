@@ -34,6 +34,7 @@ _NATIONAL_ID = re.compile(r"(?<![\d.])[1-3][ -]?(?:19|20)\d{2}[ -]?[78][ -]?\d{7
 _PHONE = re.compile(r"(?<![\d.])(?:(?:\+|00)?250[ -]?|0)7[2389]\d[ -]?\d{3}[ -]?\d{3}(?![\d.]*\d)")
 # Lookahead also finds a card starting inside another match.
 _CARD = re.compile(r"(?<![\d.])(?=(\d{13,19}|\d{4}([ -])\d{4}\2\d{4}\2\d{4}|3[47]\d{2}([ -])\d{6}\3\d{5})(?![\d.]*\d))")
+_XML_COMMENT = re.compile(r"<!--(.*?)-->", re.S)
 _CARD_ISSUER = re.compile(r"4\d{12}(?:\d{3}){0,2}|(?:5[1-5]\d{2}|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)\d{12}"
                           r"|3[47]\d{13}|6(?:011|5\d{2})\d{12}|62\d{14,17}")
 
@@ -114,6 +115,7 @@ def _xlsx_text(data: bytes) -> Iterator[str]:
     book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         for sheet in book.worksheets:
+            sheet.reset_dimensions()  # the stated size may hide cells
             for row in sheet.iter_rows(values_only=True):
                 for value in row:
                     if value is not None:
@@ -122,11 +124,24 @@ def _xlsx_text(data: bytes) -> Iterator[str]:
         book.close()
 
 
+def _xml_text(data: bytes) -> Iterator[str]:
+    from defusedxml import ElementTree
+
+    try:
+        root = ElementTree.fromstring(data)
+    except Exception:  # malformed: search the raw text instead
+        yield from _plain_text(data)
+        raise
+    for element in root.iter():
+        yield "\n".join(filter(None, (element.text, element.tail, *element.attrib.values())))
+    yield "\n".join(_XML_COMMENT.findall("".join(_plain_text(data))))
+
+
 def _plain_text(data: bytes) -> Iterator[str]:
     yield data.decode("utf-8-sig", errors="replace")
 
 
-_READERS = {"pdf": _pdf_text, "docx": _docx_text, "xlsx": _xlsx_text}
+_READERS = {"pdf": _pdf_text, "docx": _docx_text, "xlsx": _xlsx_text, "xml": _xml_text}
 
 
 def _luhn(digits: str) -> bool:
@@ -163,7 +178,12 @@ def inspect(session: Session, filename: str, data: bytes, allowed: tuple[str, ..
         raise validation_error([problem("file", "type", f"File type must be {', '.join(a.upper() for a in allowed)}.")])
     if not matches_type(extension, data):
         raise validation_error([problem("file", "content", f"The content of this file is not {extension.upper()}.")])
-    found, readable = _scan(extension, data)
+    return scan(session, filename, data)
+
+
+def scan(session: Session, filename: str, data: bytes) -> Inspection:
+    """Raises PersonalDataBlocked when the policy refuses a finding."""
+    found, readable = _scan(_extension(filename), data)
     found += find_personal_data(filename)
     policy = get_setting(session, "upload_guard")
     blocked = {kind: count for kind, count in found.items() if policy.get(kind, BLOCK) == BLOCK}
