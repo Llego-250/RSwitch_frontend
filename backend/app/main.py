@@ -67,11 +67,18 @@ app.add_middleware(
     expose_headers=["Content-Disposition", "X-Report-Run-Id"],
 )
 
-for router in (auth.router, participants.router, templates.router, submissions.router,
-               integrations.router, documents.router, issues.router, reports.router, users.router,
-               settings_router.router, governance.router, alerts.router, notifications.router,
-               compliance.router, pipelines.router, inclusion.router, dashboard.router):
-    app.include_router(router)
+CORE_ROUTERS = (auth.router, participants.router, templates.router, submissions.router, integrations.router,
+                documents.router, issues.router, reports.router, users.router, settings_router.router,
+                notifications.router, compliance.router, pipelines.shared_router, dashboard.router)
+EXTENDED_ROUTERS = (governance.router, alerts.router, pipelines.router, inclusion.router)
+
+
+def include_routers(api: FastAPI, *, extended: bool) -> None:
+    for router in CORE_ROUTERS + (EXTENDED_ROUTERS if extended else ()):
+        api.include_router(router)
+
+
+include_routers(app, extended=settings.rdip_enable_extended_modules)
 
 
 def _seed_admin() -> None:
