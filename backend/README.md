@@ -64,8 +64,10 @@ A model change without its migration stops the API at startup.
 
 ## Automation API keys (n8n)
 
-Create a key under *Settings → API keys* and tick only the scopes needed. Send
-it in the `X-API-Key` header.
+A key never exceeds its creator's role. Technical/Admin creates keys under
+*Settings → API keys*. `reports:generate` needs a Compliance creator, who calls
+`POST /settings/api-keys` with `{"name": "n8n", "scopes": ["reports:generate"]}`
+(for example from `/docs`). Send the key in the `X-API-Key` header.
 
 | Scope | Opens |
 |---|---|

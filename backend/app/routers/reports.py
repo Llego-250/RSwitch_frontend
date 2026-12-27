@@ -63,16 +63,16 @@ def _format(key: str, fmt: str) -> str:
     return fmt
 
 
+def _in_key_scope(request: Request, key: str) -> bool:
+    return granted_scopes(request) is None or key in reporting.AUTOMATION_REPORTS
+
+
 def _may_generate(request: Request, user: User, key: str) -> bool:
-    if granted_scopes(request) is not None:
-        return key in reporting.AUTOMATION_REPORTS
-    return reporting.can_generate(user, key)
+    return reporting.can_generate(user, key) and _in_key_scope(request, key)
 
 
 def _may_view(request: Request, user: User, key: str) -> bool:
-    if granted_scopes(request) is not None:
-        return key in reporting.AUTOMATION_REPORTS
-    return reporting.can_view(user, key)
+    return reporting.can_view(user, key) and _in_key_scope(request, key)
 
 
 def _filters(session: Session, key: str, raw: Optional[dict]) -> dict:

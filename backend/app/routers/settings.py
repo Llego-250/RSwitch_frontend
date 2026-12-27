@@ -18,11 +18,11 @@ from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
 from app.core.permissions import API_KEY_SCOPES, has_cap, require_cap
-from app.core.security import hash_api_key
+from app.core.security import FORBIDDEN, get_current_user, hash_api_key
 from app.db import get_session
 from app.models.admin import ApiKey, EmailOutbox
 from app.models.user import User
-from app.services import audit, notify
+from app.services import audit, notify, reporting
 from app.services.settings_store import DEFAULTS, all_settings, get_setting, put_setting
 from app.storage import get_file, put_file
 
@@ -285,16 +285,28 @@ class ApiKeyBody(BaseModel):
     scopes: list[str] = []
 
 
-def _scopes(requested: list[str]) -> list[str]:
-    unknown = sorted(set(requested) - set(API_KEY_SCOPES))
-    if unknown:
-        raise validation_error([problem("scopes", "allowed_values", f"Unknown scope: {', '.join(unknown)}.")])
+def _grantable_scopes(user: User) -> set[str]:
+    """Nobody can give a key more than their own role allows."""
+    held = {
+        "audit:verify": has_cap(user, "audit.view"),
+        "compliance:read": has_cap(user, "compliance.view"),
+        "reports:generate": all(reporting.can_generate(user, key) for key in reporting.AUTOMATION_REPORTS),
+    }
+    return {scope for scope in API_KEY_SCOPES if held[scope]}
+
+
+def _scopes(requested: list[str], user: User) -> list[str]:
+    refused = sorted(set(requested) - _grantable_scopes(user))
+    if refused:
+        raise validation_error([problem("scopes", "allowed_values", f"You can't grant: {', '.join(refused)}.")])
     return sorted(set(requested))
 
 
 @router.get("/api-key-scopes")
-def list_scopes(_: User = Depends(require_cap("settings.view"))):
-    return [{"key": key, "description": description} for key, description in API_KEY_SCOPES.items()]
+def list_scopes(user: User = Depends(get_current_user)):
+    """Scopes the signed-in user may put in a key."""
+    grantable = _grantable_scopes(user)
+    return [{"key": key, "description": text} for key, text in API_KEY_SCOPES.items() if key in grantable]
 
 
 @router.get("/api-keys")
@@ -306,15 +318,17 @@ def list_keys(session: Session = Depends(get_session), _: User = Depends(require
 
 @router.post("/api-keys")
 def create_key(body: ApiKeyBody, request: Request, session: Session = Depends(get_session),
-               admin: User = Depends(require_cap("settings.manage"))):
+               admin: User = Depends(get_current_user)):
     """Without scopes the key acts as its creator. Only a
     hash is stored; the plaintext is returned here and never again."""
+    if not body.scopes and not has_cap(admin, "settings.manage"):
+        raise HTTPException(status_code=403, detail=FORBIDDEN)
     name = body.name.strip()
     if not name or len(name) > 80:
         raise validation_error([problem("name", "required", "Name the key (up to 80 characters).")])
     plaintext = "rdip_" + secrets.token_urlsafe(32)
     key = ApiKey(name=name, prefix=plaintext[:9], key_hash=hash_api_key(plaintext), user_id=admin.id,
-                 scopes=_scopes(body.scopes))
+                 scopes=_scopes(body.scopes, admin))
     session.add(key)
     session.commit()
     session.refresh(key)

@@ -71,11 +71,10 @@ def require_cap(cap: str, scope: Optional[str] = None):
 
     def dependency(request: Request, principal: User = Depends(get_principal)) -> User:
         granted = granted_scopes(request)
-        if granted is None:
-            if not has_cap(principal, cap):
-                raise HTTPException(status_code=403, detail=FORBIDDEN)
-        elif not _scope_allows(scope, granted, request.method):
+        if granted is not None and not _scope_allows(scope, granted, request.method):
             raise CodedHTTPException(403, FORBIDDEN, "insufficient_scope")
+        if not has_cap(principal, cap):
+            raise HTTPException(status_code=403, detail=FORBIDDEN)
         return principal
 
     return dependency

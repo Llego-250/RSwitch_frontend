@@ -20,6 +20,7 @@ from app.db import engine
 from app.main import app
 from app.models.admin import AuditEvent
 from app.models.enums import READ_ONLY_ROLES, UserRole
+from app.models.user import User
 from app.services import audit
 
 ROLES_TS = Path(__file__).resolve().parents[2] / "src" / "lib" / "roles.ts"
@@ -152,8 +153,8 @@ def test_first_event_links_to_genesis():
 
 # ---- scoped API keys -------------------------------------------------------------
 
-def make_key(*scopes: str) -> dict:
-    r = client().post("/settings/api-keys", headers=h(TECHNICAL), json={"name": f"n8n {uuid4().hex[:6]}", "scopes": list(scopes)})
+def make_key(*scopes: str, email: str = COMPLIANCE) -> dict:
+    r = client().post("/settings/api-keys", headers=h(email), json={"name": f"n8n {uuid4().hex[:6]}", "scopes": list(scopes)})
     assert r.status_code == 200, r.text
     return {"X-API-Key": r.json()["key"]}
 
@@ -190,6 +191,35 @@ def test_scoped_key_generates_only_the_audit_reports():
     assert client().post("/reports/generate", headers=key, json={"report": "integration_health"}).status_code == 403
 
 
+def test_nobody_grants_a_key_more_than_their_own_role():
+    def create(email: str, *scopes: str):
+        return client().post("/settings/api-keys", headers=h(email), json={"name": "x", "scopes": list(scopes)})
+
+    refused = create(TECHNICAL, "reports:generate")
+    assert refused.status_code == 422 and refused.json()["detail"][0]["field"] == "scopes"
+    assert create(COMPLIANCE).status_code == 403, "an unrestricted key needs settings.manage"
+    assert create(MANAGEMENT, "compliance:read").status_code == 403
+    offered = client().get("/settings/api-key-scopes", headers=h(TECHNICAL)).json()
+    assert {s["key"] for s in offered} == {"audit:verify", "compliance:read"}
+
+
+def test_key_loses_rights_when_its_creator_does():
+    email = f"key-{uuid4().hex[:8]}@rswitch.rw"
+    with Session(engine) as s:
+        s.add(User(email=email, full_name="Key Owner", role=UserRole.compliance, hashed_password="x"))
+        s.commit()
+    key = make_key("reports:generate", "audit:verify", email=email)
+    body = {"report": "incidents", "format": "csv"}
+    assert client().post("/reports/generate", headers=key, json=body).status_code == 202
+    with Session(engine) as s:
+        owner = s.exec(select(User).where(User.email == email)).one()
+        owner.role = UserRole.technical
+        s.add(owner)
+        s.commit()
+    assert client().post("/reports/generate", headers=key, json=body).status_code == 403
+    assert client().get("/audit-log/verify", headers=key).status_code == 200
+
+
 def test_scoped_key_is_named_in_the_audit_log():
     client().post("/reports/generate", headers=make_key("reports:generate"), json={"report": "incidents"})
     with Session(engine) as s:
@@ -200,7 +230,7 @@ def test_scoped_key_is_named_in_the_audit_log():
 def test_unknown_scope_is_rejected_and_unscoped_key_acts_as_creator():
     bad = client().post("/settings/api-keys", headers=h(TECHNICAL), json={"name": "x", "scopes": ["everything"]})
     assert bad.status_code == 422 and bad.json()["detail"][0]["field"] == "scopes"
-    assert client().get("/users", headers=make_key()).status_code == 200
+    assert client().get("/users", headers=make_key(email=TECHNICAL)).status_code == 200
 
 
 # ---- encryption, secrets, headers ------------------------------------------------
