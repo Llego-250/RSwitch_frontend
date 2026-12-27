@@ -345,7 +345,13 @@ export interface ComplianceMeta {
 
 export interface ComplianceOptions {
   templates: { id: number; participant_id: number; name: string; version: number; label: string }[];
-  doc_types: { id: number; name: string; renewal_months: number | null }[];
+  doc_types: {
+    id: number;
+    name: string;
+    renewal_months: number | null;
+    institution_types: string[];
+    is_critical: boolean;
+  }[];
 }
 
 // ---- queries ----------------------------------------------------------------

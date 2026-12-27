@@ -365,9 +365,9 @@ export function DocumentUploadModal({
             {done.review_status ? ` — status “${done.review_status}”` : " and filed"}.
           </div>
           <div className="text-[#526174] dark:text-slate-300">
-            {done.requirement_id
-              ? "It is now in the review queue; a Compliance user approves or rejects it."
-              : "This document type isn't tracked in the register for this participant, so it was filed without review."}
+            {done.review_status
+              ? "It is now in the review queue; another Compliance user approves or rejects it."
+              : "It was filed without review."}
           </div>
         </div>
       ) : (
@@ -395,7 +395,7 @@ export function DocumentUploadModal({
                 ? undefined
                 : linked
                   ? `For “${linked.requirement_name}” (${linked.cycle?.period ?? ""} cycle, due ${fmtDay(linked.due_date)} · ${dueText(linked.days_until_due)}).`
-                  : "Not tracked in this participant's register — it will be filed without review."
+                  : "Not tracked in this participant's register."
             }
           >
             <select
@@ -427,6 +427,7 @@ export function DocumentUploadModal({
           <Field label="File" error={errors.file ?? errors.replaces_document_id}>
             <input
               type="file"
+              accept=".pdf,.docx,.xlsx,.csv"
               className="block w-full text-xs text-[#526174] file:mr-3 file:h-8 file:px-3 file:rounded-lg file:border-0 file:bg-[#E7F5F8] file:text-[#0F6F83] file:font-semibold"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
