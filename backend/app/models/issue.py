@@ -37,6 +37,8 @@ class Issue(SQLModel, table=True):
     notes: str = ""
     created_at: datetime = Field(default_factory=datetime.utcnow)  # §10.4 raised_at
     updated_at: Optional[datetime] = None
+    # The expired document that opened this incident automatically.
+    source_document_id: Optional[int] = Field(default=None, foreign_key="compliancedocument.id", unique=True)
 
 
 Incident = Issue

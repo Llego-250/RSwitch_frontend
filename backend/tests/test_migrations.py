@@ -16,7 +16,7 @@ import app.models  # noqa: F401
 from app import db
 from app.services import audit
 
-HEAD = "0004"
+HEAD = "0005"
 
 
 @pytest.fixture
