@@ -54,9 +54,10 @@ PARTICIPANTS = [
 ]
 
 DOC_TYPES = [
-    dict(name="Operating licence", renewal_months=12),
+    dict(name="Operating licence", renewal_months=12, is_critical=True),
     dict(name="UAT sign-off", renewal_months=None),
-    dict(name="Infosec certification", renewal_months=12),
+    dict(name="Infosec certification", renewal_months=12, is_critical=True),
+    dict(name="Trust account confirmation", renewal_months=12, institution_types=["E-money Issuer"]),
 ]
 
 CHANNELS = ["POS", "Mobile", "ATM", "Web"]
