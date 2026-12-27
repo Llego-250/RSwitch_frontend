@@ -21,6 +21,9 @@ class AuditEvent(SQLModel, table=True):
     ip_address: str = ""
     user_agent: str = ""
     status: str = "SUCCESS"  # SUCCESS | WARNING | FAILED
+    # Hash chain, written only by services.audit.append.
+    prev_hash: str = ""
+    event_hash: str = ""
 
 
 class ApiKey(SQLModel, table=True):
@@ -34,6 +37,8 @@ class ApiKey(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     last_used_at: Optional[datetime] = None
     is_active: bool = True
+    # permissions.API_KEY_SCOPES; empty means it acts as its creator.
+    scopes: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False, server_default="[]"))
 
 
 class SystemSetting(SQLModel, table=True):

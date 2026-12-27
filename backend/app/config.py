@@ -1,9 +1,13 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
+
+MIN_SECRET_LENGTH = 32
+PLACEHOLDER_MARKERS = ("change-me", "changeme", "replace-with")
 
 
 class Settings(BaseSettings):
     database_url: str = "postgresql://rdip:rdip@postgres:5432/rdip"
-    jwt_secret: str = "change-me"
+    jwt_secret: str = ""  # required, see _require_strong_secret
     jwt_algorithm: str = "HS256"
     jwt_expires_minutes: int = 60 * 12
 
@@ -40,6 +44,18 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_per_user: int = 100
     rate_limit_per_ip: int = 1000
+
+    @field_validator("jwt_secret", "encryption_key")
+    @classmethod
+    def _require_strong_secret(cls, value: str, info) -> str:
+        if info.field_name == "encryption_key" and not value:
+            return value
+        if len(value) < MIN_SECRET_LENGTH or any(marker in value.lower() for marker in PLACEHOLDER_MARKERS):
+            raise ValueError(
+                f"{info.field_name.upper()} must be a random value of at least {MIN_SECRET_LENGTH} characters. "
+                'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return value
 
     class Config:
         env_file = ".env"

@@ -1,6 +1,6 @@
 """Financial inclusion analytics (SRS §5.10, §14.4). Everyone with
 inclusion.view sees the dashboard and filters it (REQ-FIN-005); exporting the
-§14.4 report is "generate", which is Business only (inclusion.manage)."""
+§14.4 report is "generate", which is Compliance only (inclusion.manage)."""
 
 from datetime import date
 from typing import Optional

@@ -1178,8 +1178,8 @@ def _resolve_owner(session: Session, user_id: Optional[int], participant_id: Opt
         raise _invalid("owner", "exactly_one", "Assign the action item to one RSwitch user or one institution.")
     if user_id is not None:
         owner = session.get(User, user_id)
-        if not owner or not owner.is_active:
-            raise _invalid("owner_user_id", "active_user", "Choose an active RSwitch user.")
+        if not owner or not owner.is_active or owner.is_read_only:
+            raise _invalid("owner_user_id", "active_user", "Choose an active Compliance or Technical/Admin user.")
         return owner.id, None, _name(owner)
     institution = session.get(Participant, participant_id)
     if not institution:

@@ -47,7 +47,7 @@ ROLE_WIDGETS: dict[UserRole, list[str]] = {
     UserRole.compliance: ["overdue_submissions", "upcoming_deadlines", "open_incidents", "compliance_rate",
                           "overdue_action_items", "recent_activity"],
     # §15.2
-    UserRole.business: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
+    UserRole.management: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
                         "compliance_overview"],
     # §15.3
     UserRole.technical: ["active_pipelines", "failed_integrations", "data_freshness", "system_health",
@@ -142,7 +142,7 @@ WIDGETS: dict[str, Widget] = {
 ACTIVITY_RELEVANCE: dict[UserRole, tuple[str, ...]] = {
     UserRole.compliance: ("COMPLIANCE_", "SUBMISSION_", "DOCUMENT_", "INCIDENT_", "REMEDIATION_", "GOV_", "ALERT_",
                           "REPORT_", "PARTICIPANT_NOTE"),
-    UserRole.business: ("ALERT_", "ANOMALY_", "REPORT_", "INCLUSION_", "GOV_MEETING_", "GOV_ACTION_ITEM_", "GOV_DOCUMENT_UPLOAD",
+    UserRole.management: ("ALERT_", "ANOMALY_", "REPORT_", "INCLUSION_", "GOV_MEETING_", "GOV_ACTION_ITEM_", "GOV_DOCUMENT_UPLOAD",
                         "PARTICIPANT_CREATE", "PARTICIPANT_UPDATE", "SETTINGS_UPDATE"),
     UserRole.technical: ("INTEGRATION_", "PIPELINE_", "MAPPING_", "TEMPLATE_", "SUBMISSION_UPLOAD", "PARTICIPANT_CREATE",
                          "PARTICIPANT_UPDATE", "USER_", "API_KEY_", "SETTINGS_UPDATE", "ACCOUNT_LOCKED", "AUDIT_EXPORT",
@@ -623,7 +623,7 @@ def _humanize(action: str) -> str:
 
 
 def audit_activity(ctx: Ctx) -> dict:
-    """DASH-008 for Business and Technical/Admin: the last 10 audit events
+    """DASH-008 for Management and Technical/Admin: the last 10 audit events
     whose action is relevant to the role (ACTIVITY_RELEVANCE)."""
     from sqlalchemy import or_
 

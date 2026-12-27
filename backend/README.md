@@ -28,7 +28,7 @@ brings up this service alongside the frontend, Postgres, and MinIO.
 Standalone:
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # then set JWT_SECRET (32+ random characters)
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
@@ -36,7 +36,7 @@ uvicorn app.main:app --reload
 Without Docker/MinIO, set `STORAGE_BACKEND=local` in `.env` and uploaded
 files are stored on disk under `LOCAL_STORAGE_DIR`. Seed demo data with
 `python -m app.seed_demo` (staff logins: `admin@`, `compliance@`,
-`compliance.lead@`, `business@`, `business.lead@rswitch.rw` — all
+`compliance.lead@`, `management@`, `management.lead@rswitch.rw` — all
 `Rdip-Demo-2026!`). Participant institutions never log in.
 
 The web app (repo root, `npm run dev` on :5173) talks to this API at
@@ -48,6 +48,33 @@ The web app (repo root, `npm run dev` on :5173) talks to this API at
 
 A default admin user (`admin@rswitch.rw` / `Rdip-Demo-2026!`) is seeded on first
 startup — change the password immediately in anything beyond local dev.
+
+## Migrations
+
+The schema is managed by Alembic and upgraded automatically at startup. A
+database created before Alembic is adopted at the baseline revision.
+
+```bash
+alembic upgrade head                                # apply
+alembic downgrade -1                                # undo the last one
+alembic revision --autogenerate -m "describe it"    # after changing a model
+```
+
+A model change without its migration stops the API at startup.
+
+## Automation API keys (n8n)
+
+Create a key under *Settings → API keys* and tick only the scopes needed. Send
+it in the `X-API-Key` header.
+
+| Scope | Opens |
+|---|---|
+| `audit:verify` | `GET /audit-log/verify?anchor=<head hash saved earlier>` |
+| `reports:generate` | `POST /reports/generate`, `GET /reports/{id}`, `GET /reports/{id}/download` for the three audit reports |
+| `compliance:read` | `GET /compliance/calendar`, `GET /compliance/documents` |
+
+A new endpoint opts in with `require_cap("<capability>", scope="<scope>")`;
+scoped keys are refused everywhere else.
 
 ## Data model
 

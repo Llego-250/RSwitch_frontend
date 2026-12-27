@@ -392,8 +392,8 @@ def _incidents(session: Session, today: date, now: datetime) -> None:
     if session.exec(select(RemediationAction.id)).first():
         return
     officer, lead = _user(session, "compliance@rswitch.rw"), _user(session, "compliance.lead@rswitch.rw")
-    admin, business = _user(session, "admin@rswitch.rw"), _user(session, "business@rswitch.rw")
-    if not all((officer, lead, admin, business)):
+    admin = _user(session, "admin@rswitch.rw")
+    if not all((officer, lead, admin)):
         return
     by_code = {p.code: p for p in session.exec(select(Participant)).all()}
 
@@ -446,10 +446,10 @@ def _incidents(session: Session, today: date, now: datetime) -> None:
         nym.acknowledged_at = nym.created_at + timedelta(hours=4)
         nym.status = IssueStatus.under_investigation
     # Closed.
-    rus = incident("RUS", "Channel field left blank for most rows", IssueSeverity.low, raised=month - timedelta(days=100), owner=business)
+    rus = incident("RUS", "Channel field left blank for most rows", IssueSeverity.low, raised=month - timedelta(days=100), owner=admin)
     if rus:
         rus.acknowledged_at = rus.created_at + timedelta(days=1)
-        action(rus, "Agree channel codes with Rubavu Union SACCO and update their export", business,
+        action(rus, "Agree channel codes with Rubavu Union SACCO and update their export", admin,
                (rus.created_at + timedelta(days=14)).date(), completed=rus.created_at + timedelta(days=11))
         rus.status, rus.resolved_at, rus.closed_at = IssueStatus.closed, rus.created_at + timedelta(days=12), rus.created_at + timedelta(days=15)
         rus.resolution_summary = "Rubavu now populates the channel field from its core banking export; three months verified clean."

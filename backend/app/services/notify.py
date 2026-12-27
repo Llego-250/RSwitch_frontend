@@ -41,7 +41,7 @@ EVENTS: dict[str, Event] = {
     "action_item_overdue": Event("Governance action item overdue", "Committee chair + action item owner", True, True),
     "user_invited": Event("New user invited", "Invited user", False, True, always_on=True),
     "user_role_changed": Event("User role changed", "Affected user", True, True),
-    "ai_alert_generated": Event("AI alert generated", "Business + Compliance users", True, False),
+    "ai_alert_generated": Event("AI alert generated", "Management + Compliance users", True, False),
     "scheduled_report_generated": Event("Scheduled report generated", "Requesting user", False, True),
     "password_reset_requested": Event("Password reset requested", "Requesting user", False, True, always_on=True),
     # Required elsewhere in the SRS
@@ -49,7 +49,7 @@ EVENTS: dict[str, Event] = {
     "participant_deadline_reminder": Event("Reminder to responsible participant (REQ-COMP-005)", "Participant contact", False, True),
     "submission_validation_failed": Event("Submission failed validation (§6.1 step 4a)", "Compliance user", True, False),
     "pipeline_failed": Event("Pipeline job failed (§17.6.4)", "Technical/Admin team", True, True),
-    "ai_alert_escalated": Event("AI alert auto-escalated (REQ-AI-006b)", "Senior Compliance + Business user", True, True),
+    "ai_alert_escalated": Event("AI alert auto-escalated (REQ-AI-006b)", "Senior Compliance + Management user", True, True),
     "meeting_scheduled": Event("Governance meeting scheduled (§6.3)", "Meeting invitees", True, True),
     "document_expiry_reminder": Event("Compliance document expiring", "Compliance user", True, False),
 }

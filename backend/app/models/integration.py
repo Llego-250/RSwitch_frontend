@@ -36,7 +36,7 @@ class Integration(SQLModel, table=True):
     participant_id: int = Field(foreign_key="participant.id", index=True)
     source_name: str = "Manual data return"
     integration_mode: str = IntegrationMode.manual.value
-    # API mode only. Both are Fernet-encrypted at rest (core.crypto) and are
+    # API mode only. Both are AES-256-GCM encrypted at rest (core.crypto) and are
     # never returned by the API in plain text — only masked.
     endpoint_url_encrypted: str = ""
     auth_type: str = AuthType.none.value

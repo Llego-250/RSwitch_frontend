@@ -53,8 +53,8 @@ def _owner(session: Session, owner_id: Optional[int], field: str = "owner_id") -
     if owner_id in (None, "", 0):
         return None
     owner = session.get(User, owner_id)
-    if owner is None or not owner.is_active:
-        raise validation_error([problem(field, "exists", "Choose an active RSwitch staff member.")])
+    if owner is None or not owner.is_active or owner.is_read_only:
+        raise validation_error([problem(field, "exists", "Choose an active Compliance or Technical/Admin user.")])
     return owner
 
 

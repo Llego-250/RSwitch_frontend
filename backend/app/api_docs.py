@@ -29,14 +29,14 @@ padlock). Click **Authorize** and use one of these:
 |---|---|
 | **OAuth2PasswordBearer**: email and password | The account has no two-step sign-in and the security policy doesn't require it. |
 | **BearerToken**: paste a session token | The account uses two-step sign-in. Call `POST /auth/login` with your email and password, then `POST /auth/mfa/verify` with the returned `mfa_token` and your 6-digit code. Paste the `access_token` it returns. |
-| **APIKeyHeader**: `X-API-Key` | Scripts and system integrations. Create a key under *Settings → API keys*; it acts as the user who created it. |
+| **APIKeyHeader**: `X-API-Key` | Scripts and system integrations. Create a key under *Settings → API keys*; with scopes it can only do what they allow, otherwise it acts as the user who created it. |
 
 Sessions end after the configured period of inactivity (30 minutes by default).
 
 ## Roles and permissions
 
-RSwitch staff have one of three roles: **Compliance**, **Business** or
-**Technical / Admin**. Each role has its own set of capabilities, and the API
+RSwitch staff have one of three roles: **Compliance**,
+**Technical / Admin** or **Management** (read-only). Each role has its own set of capabilities, and the API
 enforces them: a request outside the caller's role is refused with `403`.
 Participant institutions never sign in.
 

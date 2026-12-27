@@ -1,7 +1,7 @@
 """System settings (SRS §5.14): organization and branding (REQ-SET-001), API
 keys (REQ-SET-002), security policy (REQ-SET-003), reminder lead times
 (REQ-SET-004), notification events (REQ-NOTIF-003) and the outbound email
-log. Technical/Admin edits; Business may view (§12.1); module sections
+log. Technical/Admin edits; Management may view (§12.1); module sections
 (anomaly, pipelines, risk_weights) are saved through the same PUT."""
 
 import hashlib
@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
-from app.core.permissions import has_cap, require_cap
+from app.core.permissions import API_KEY_SCOPES, has_cap, require_cap
 from app.core.security import hash_api_key
 from app.db import get_session
 from app.models.admin import ApiKey, EmailOutbox
@@ -276,11 +276,25 @@ def _key_out(k: ApiKey, owner: str = "") -> dict:
         "created_at": k.created_at,
         "last_used_at": k.last_used_at,
         "is_active": k.is_active,
+        "scopes": k.scopes,
     }
 
 
 class ApiKeyBody(BaseModel):
     name: str
+    scopes: list[str] = []
+
+
+def _scopes(requested: list[str]) -> list[str]:
+    unknown = sorted(set(requested) - set(API_KEY_SCOPES))
+    if unknown:
+        raise validation_error([problem("scopes", "allowed_values", f"Unknown scope: {', '.join(unknown)}.")])
+    return sorted(set(requested))
+
+
+@router.get("/api-key-scopes")
+def list_scopes(_: User = Depends(require_cap("settings.view"))):
+    return [{"key": key, "description": description} for key, description in API_KEY_SCOPES.items()]
 
 
 @router.get("/api-keys")
@@ -293,17 +307,18 @@ def list_keys(session: Session = Depends(get_session), _: User = Depends(require
 @router.post("/api-keys")
 def create_key(body: ApiKeyBody, request: Request, session: Session = Depends(get_session),
                admin: User = Depends(require_cap("settings.manage"))):
-    """The key authenticates as its creator via the X-API-Key header. Only a
+    """Without scopes the key acts as its creator. Only a
     hash is stored; the plaintext is returned here and never again."""
     name = body.name.strip()
     if not name or len(name) > 80:
         raise validation_error([problem("name", "required", "Name the key (up to 80 characters).")])
     plaintext = "rdip_" + secrets.token_urlsafe(32)
-    key = ApiKey(name=name, prefix=plaintext[:9], key_hash=hash_api_key(plaintext), user_id=admin.id)
+    key = ApiKey(name=name, prefix=plaintext[:9], key_hash=hash_api_key(plaintext), user_id=admin.id,
+                 scopes=_scopes(body.scopes))
     session.add(key)
     session.commit()
     session.refresh(key)
-    audit.record(session, "API_KEY_CREATE", key.name, admin, request)
+    audit.record(session, "API_KEY_CREATE", f"{key.name} ({', '.join(key.scopes) or 'full access'})", admin, request)
     return {**_key_out(key, admin.email), "key": plaintext}
 
 
