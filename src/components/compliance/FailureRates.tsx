@@ -85,7 +85,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
       <LoadState loading={rates.isLoading} error={rates.error} />
       {rates.data && rates.data.length === 0 && <EmptyState title="No participants yet" />}
       {rates.data && rates.data.length > 0 && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>

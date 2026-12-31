@@ -477,7 +477,7 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
             : "Only the chair is recorded."}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-[#526174] dark:text-slate-300">
               <tr>

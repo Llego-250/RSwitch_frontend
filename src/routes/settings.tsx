@@ -584,7 +584,7 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
           <Banner tone="error">{error}</Banner>
         </div>
       )}
-      <div className="overflow-x-auto mt-3">
+      <div tabIndex={0} className="overflow-x-auto mt-3">
         <table className="w-full text-xs">
           <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
             <tr>
@@ -938,7 +938,7 @@ function EmailLogSection() {
         recorded here with status “Logged” instead of being delivered; links in delivered messages
         are redacted.
       </p>
-      <div className="overflow-x-auto mt-3">
+      <div tabIndex={0} className="overflow-x-auto mt-3">
         <table className="w-full text-xs">
           <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
             <tr>

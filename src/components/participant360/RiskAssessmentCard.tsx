@@ -50,7 +50,7 @@ function CategoryBlock({ category }: { category: RiskCategoryScore }) {
           </span>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
             <tr>

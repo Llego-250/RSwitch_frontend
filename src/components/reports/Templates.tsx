@@ -63,7 +63,7 @@ export function Templates({
         </EmptyState>
       )}
       {templates.data && templates.data.length > 0 && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-[#DCE3E8] dark:border-slate-800">
               <tr>

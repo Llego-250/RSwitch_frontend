@@ -155,7 +155,7 @@ function PipelineMonitor() {
           </div>
         )}
         {!!jobs.data?.length && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-100/70 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700">
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -377,7 +377,7 @@ function PipelineConfigs({ canManage }: { canManage: boolean }) {
         </div>
       )}
       {!!configs.data?.length && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-left text-[11px] uppercase tracking-wider text-slate-500">
               <tr>

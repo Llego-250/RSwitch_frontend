@@ -222,7 +222,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
                   total {total} / 100
                 </span>
               </div>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                     <tr>

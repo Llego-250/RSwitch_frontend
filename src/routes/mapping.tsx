@@ -174,7 +174,7 @@ function Mappings({ canManage }: { canManage: boolean }) {
           </div>
         )}
         {filtered.length > 0 && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-left text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
@@ -689,7 +689,10 @@ function RulesTable({
   const transformLabel = (key: string) =>
     transforms.find((t) => t.key === key)?.label ?? (key || "Copy as is");
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+    <div
+      tabIndex={0}
+      className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"
+    >
       <table className="w-full text-xs">
         <thead className="bg-slate-100 dark:bg-slate-800 text-left">
           <tr>

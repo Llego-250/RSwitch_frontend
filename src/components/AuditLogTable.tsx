@@ -150,7 +150,7 @@ export const AuditLogTable: React.FC<{
       {(error || (logs.error && !serverFields.date_to)) && (
         <div className="px-4 py-2 text-xs text-rose-600">{error ?? errorMessage(logs.error)}</div>
       )}
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-neutral-100/70 dark:bg-slate-800 border-b border-neutral-200 dark:border-slate-700 text-neutral-600 dark:text-slate-300 uppercase font-mono text-[10px]">
             <tr>

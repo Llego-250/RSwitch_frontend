@@ -413,7 +413,7 @@ function SegmentTable({
 }) {
   return (
     <SectionCard title={<span className="text-sm">{title}</span>} noPad>
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/50 text-[#526174] dark:text-slate-400">
             <tr>
@@ -481,7 +481,7 @@ function Matrix({ d, metric }: { d: InclusionDashboard; metric: InclusionMetric 
         title={<span className="text-sm">{metric.label}: institution type × region</span>}
         noPad
       >
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-[#526174] dark:text-slate-400">
               <tr>

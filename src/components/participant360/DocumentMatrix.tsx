@@ -11,7 +11,7 @@ function expiryText({ expiry_date, document }: DocumentRow) {
 export function DocumentMatrix({ documents }: { documents: DocumentRow[] }) {
   if (!documents.length) return <Empty>No document type is required yet.</Empty>;
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead className="text-[10px] uppercase tracking-wide text-[#526174] dark:text-slate-400">
           <tr>

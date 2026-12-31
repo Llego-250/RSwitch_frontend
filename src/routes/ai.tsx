@@ -540,7 +540,10 @@ function AlertDetailBody({
         {a.sources.length === 0 ? (
           <p className="text-xs text-[#526174]">The source submissions are no longer available.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[#DCE3E8] dark:border-slate-700">
+          <div
+            tabIndex={0}
+            className="overflow-x-auto rounded-xl border border-[#DCE3E8] dark:border-slate-700"
+          >
             <table className="w-full text-[11px]">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-[#526174] dark:text-slate-400">
                 <tr>
