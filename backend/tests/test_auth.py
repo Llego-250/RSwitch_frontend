@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
 from app.core.permissions import FORBIDDEN  # noqa: E402
+from app.core.crypto import decrypt, encrypt  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -62,7 +63,7 @@ def make_user(role: UserRole = UserRole.compliance, *, mfa: bool = False, passwo
     email = f"t-{uuid4().hex[:10]}@rswitch.rw"
     with Session(engine) as s:
         user = User(email=email, full_name=f"Test {email[:12]}", role=role, hashed_password=hash_password(password),
-                    mfa_secret=pyotp.random_base32() if mfa else None, mfa_enabled=mfa)
+                    mfa_secret=encrypt(pyotp.random_base32()) if mfa else None, mfa_enabled=mfa)
         s.add(user)
         s.commit()
         s.refresh(user)
@@ -102,7 +103,7 @@ def full_login(user: User) -> str:
     """Password + TOTP → full session token."""
     r = login(user.email)
     assert r.status_code == 200 and r.json()["mfa_required"], r.text
-    code = pyotp.TOTP(user.mfa_secret).now()
+    code = pyotp.TOTP(decrypt(user.mfa_secret)).now()
     v = client().post("/auth/mfa/verify", json={"mfa_token": r.json()["mfa_token"], "code": code})
     assert v.status_code == 200, v.text
     return v.json()["access_token"]
@@ -237,7 +238,7 @@ def test_trusted_device_skips_mfa():
     other = make_user(mfa=True)
     r = login(user.email)
     v = client().post("/auth/mfa/verify", json={"mfa_token": r.json()["mfa_token"],
-                                                 "code": pyotp.TOTP(user.mfa_secret).now(), "trust_device": True})
+                                                 "code": pyotp.TOTP(decrypt(user.mfa_secret)).now(), "trust_device": True})
     device = v.json()["device_token"]
     skipped = login(user.email, device_token=device)
     assert skipped.status_code == 200 and not skipped.json()["mfa_required"] and skipped.json()["access_token"]

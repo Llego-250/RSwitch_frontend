@@ -27,6 +27,15 @@ def init_bucket() -> None:
         _client.make_bucket(settings.minio_bucket)
 
 
+def check_storage() -> None:
+    """Raises when stored files can't be reached."""
+    if _client is None:
+        if not (_local_root / settings.minio_bucket).is_dir():
+            raise OSError("The local storage folder is missing")
+    elif not _client.bucket_exists(settings.minio_bucket):
+        raise OSError("The storage bucket is missing")
+
+
 def put_file(object_key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
     if _client is None:
         path = _local_root / settings.minio_bucket / object_key

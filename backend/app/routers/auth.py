@@ -18,6 +18,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from app.core.crypto import decrypt, encrypt
 from app.core.errors import CodedHTTPException, problem, validation_error
 from app.core.security import (
     MFA_TOKEN_MINUTES,
@@ -52,6 +53,11 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 ISSUER = "RDIP · RSwitch"
 # REQ-AUTH-003: the same words whether or not the email exists.
 GENERIC_LOGIN_ERROR = "Incorrect email or password."
+
+
+def _totp_matches(user: User, code: str) -> bool:
+    secret = decrypt(user.mfa_secret or "")
+    return bool(secret) and pyotp.TOTP(secret).verify(code, valid_window=1)
 
 
 class LoginBody(BaseModel):
@@ -308,7 +314,7 @@ def mfa_verify(body: MfaVerifyBody, request: Request, session: Session = Depends
         raise _locked_error(user.locked_until)
     code = body.code.strip().replace(" ", "")
     how = "password + MFA"
-    ok = code.isdigit() and len(code) == 6 and pyotp.TOTP(user.mfa_secret).verify(code, valid_window=1)
+    ok = code.isdigit() and len(code) == 6 and _totp_matches(user, code)
     if not ok and hash_api_key(code.upper()) in (user.recovery_codes or []):
         user.recovery_codes = [c for c in user.recovery_codes if c != hash_api_key(code.upper())]
         session.add(user)
@@ -479,14 +485,15 @@ def mfa_setup(session: Session = Depends(get_session), current_user: User = Depe
     """Generates a fresh secret (not active until /mfa/enable confirms a code)."""
     if current_user.mfa_enabled:
         raise HTTPException(status_code=400, detail="Two-factor authentication is already enabled.")
-    current_user.mfa_secret = pyotp.random_base32()
+    secret = pyotp.random_base32()
+    current_user.mfa_secret = encrypt(secret)
     session.add(current_user)
     session.commit()
-    uri = pyotp.TOTP(current_user.mfa_secret).provisioning_uri(name=current_user.email, issuer_name=ISSUER)
+    uri = pyotp.TOTP(secret).provisioning_uri(name=current_user.email, issuer_name=ISSUER)
     buffer = io.BytesIO()
     qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage, box_size=8).save(buffer)
     return {
-        "secret": current_user.mfa_secret,
+        "secret": secret,
         "otpauth_uri": uri,
         "qr_svg_data_uri": "data:image/svg+xml;base64," + b64encode(buffer.getvalue()).decode(),
     }
@@ -506,7 +513,7 @@ def mfa_enable(
         raise HTTPException(status_code=400, detail="Two-factor authentication is already enabled.")
     if not current_user.mfa_secret:
         raise HTTPException(status_code=400, detail="Start setup first.")
-    if not pyotp.TOTP(current_user.mfa_secret).verify(body.code.strip(), valid_window=1):
+    if not _totp_matches(current_user, body.code.strip()):
         raise validation_error([problem("code", "totp", "That code doesn't match. Check your authenticator's clock and try again.")], 400)
     codes = ["-".join(secrets.token_hex(2).upper() for _ in range(3)) for _ in range(5)]
     current_user.recovery_codes = [hash_api_key(c) for c in codes]

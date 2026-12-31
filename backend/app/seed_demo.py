@@ -14,6 +14,7 @@ from dateutil.relativedelta import relativedelta
 from sqlmodel import Session, select
 
 from app.core.security import hash_password
+from app.config import DEMO_PASSWORD, settings
 from app.db import engine, init_db
 from app.models.document import ComplianceDocument, RequiredDocumentType
 from app.models.enums import (
@@ -69,7 +70,6 @@ def month_floor(dt: datetime) -> datetime:
 
 
 # Meets the SRS §11.1 password policy; change it after first login.
-DEMO_PASSWORD = "Rdip-Demo-2026!"
 
 
 def get_or_create_user(session: Session, email: str, full_name: str, role: UserRole, is_senior: bool = False) -> User:
@@ -221,6 +221,8 @@ def demo_pdf(title: str) -> bytes:
 
 
 def main() -> None:
+    if settings.is_production:
+        raise SystemExit("Demo data is never loaded in production.")
     init_db()
     init_bucket()
 
