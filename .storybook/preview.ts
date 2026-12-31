@@ -1,9 +1,9 @@
-import type { Preview } from '@storybook/react';
-import '../src/styles.css';
+import type { Preview } from "@storybook/react";
+import "../src/styles.css";
 
 const preview: Preview = {
   parameters: {
-    actions: { argTypesRegex: '^on[A-Z].*' },
+    actions: { argTypesRegex: "^on[A-Z].*" },
     controls: {
       matchers: {
         color: /(background|color)$/i,
@@ -11,11 +11,11 @@ const preview: Preview = {
       },
     },
     backgrounds: {
-      default: 'rdip-paper',
+      default: "rdip-paper",
       values: [
-        { name: 'rdip-paper', value: '#F4F7F9' },
-        { name: 'white', value: '#FFFFFF' },
-        { name: 'dark', value: '#172033' },
+        { name: "rdip-paper", value: "#F4F7F9" },
+        { name: "white", value: "#FFFFFF" },
+        { name: "dark", value: "#172033" },
       ],
     },
   },

@@ -10,7 +10,11 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const role: Role = user?.role ?? "compliance";
   const meta = ROLES.find((r) => r.id === role) || ROLES[0];
-  return <RoleCtx.Provider value={{ role, roleLabel: meta.label, scope: meta.scope }}>{children}</RoleCtx.Provider>;
+  return (
+    <RoleCtx.Provider value={{ role, roleLabel: meta.label, scope: meta.scope }}>
+      {children}
+    </RoleCtx.Provider>
+  );
 }
 
 export const useRole = () => {
