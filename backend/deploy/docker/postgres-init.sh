@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+psql -v ON_ERROR_STOP=1 -v password="$N8N_DB_PASSWORD" --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE ROLE n8n LOGIN PASSWORD :'password';
+CREATE DATABASE n8n OWNER n8n;
+REVOKE CONNECT ON DATABASE rswitch FROM PUBLIC;
+SQL

@@ -20,6 +20,9 @@ test-results
 /.env
 /.env.*
 !/.env.example
+/backups
+/deploy/certs/*
+!/deploy/certs/.gitkeep
 
 # Wrangler / Cloudflare
 .wrangler/

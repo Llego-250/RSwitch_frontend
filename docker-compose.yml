@@ -1,0 +1,184 @@
+name: rdip
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  web:
+    <<: *service
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        VITE_SHOW_DEMO_ACCOUNTS: ${VITE_SHOW_DEMO_ACCOUNTS:-false}
+    environment:
+      RDIP_HOST: ${RDIP_HOST:-localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/certs:/etc/nginx/certs
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *service
+    build: ./backend
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?}
+      DATABASE_URL: postgresql://rdip:${POSTGRES_PASSWORD:?}@postgres:5432/rswitch
+      JWT_SECRET: ${JWT_SECRET:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_DIR: /files
+      CORS_ORIGINS: ${APP_BASE_URL:?}
+      APP_BASE_URL: ${APP_BASE_URL:?}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-RDIP <no-reply@rswitch.rw>}
+      WEBHOOK_URL: http://n8n:5678/webhook/rdip-events
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?}
+      RDIP_ENABLE_EXTENDED_MODULES: "false"
+      # The port is not published, so only containers of this stack can set these headers.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - files:/files
+    networks: [edge, data, automation]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *service
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rdip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: rswitch
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./backend/deploy/docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-n8n.sh:ro
+    networks: [data]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U rdip -d rswitch
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  archive-permissions:
+    image: postgres:16-alpine
+    entrypoint: ["chown", "1000:1000", "/archive"]
+    network_mode: none
+    volumes:
+      - report-archive:/archive
+
+  n8n:
+    <<: *service
+    image: n8nio/n8n:2.50.23
+    entrypoint: ["/bin/sh", "/automation/start.sh"]
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD:?}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?}
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_RESTRICT_FILE_ACCESS_TO: /archive
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      GENERIC_TIMEZONE: Africa/Kigali
+      TZ: Africa/Kigali
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 336
+      RDIP_COMPLIANCE_KEY: ${RDIP_COMPLIANCE_KEY:-}
+      RDIP_REPORTS_KEY: ${RDIP_REPORTS_KEY:-}
+      RDIP_AUDIT_KEY: ${RDIP_AUDIT_KEY:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?}
+      APP_BASE_URL: ${APP_BASE_URL:?}
+      COMPLIANCE_TEAM_EMAIL: ${COMPLIANCE_TEAM_EMAIL:?}
+      COMPLIANCE_LEAD_EMAIL: ${COMPLIANCE_LEAD_EMAIL:?}
+      TECHNICAL_TEAM_EMAIL: ${TECHNICAL_TEAM_EMAIL:?}
+      EMAIL_FROM: ${EMAIL_FROM:-RDIP <no-reply@rswitch.rw>}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n:/home/node/.n8n
+      - report-archive:/archive
+      - ./automation/n8n:/automation:ro
+    networks: [data, automation]
+    depends_on:
+      postgres: { condition: service_healthy }
+      archive-permissions: { condition: service_completed_successfully }
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:5678/healthz/readiness
+      interval: 15s
+      timeout: 5s
+      start_period: 5m
+      retries: 4
+
+  mailpit:
+    <<: *service
+    image: axllent/mailpit:latest
+    environment:
+      MP_MAX_MESSAGES: 2000
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks: [automation]
+
+  backup:
+    <<: *service
+    build:
+      context: ./deploy
+      dockerfile: backup.Dockerfile
+    environment:
+      PGHOST: postgres
+      PGUSER: rdip
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-3600}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - files:/files:ro
+    networks: [data]
+    depends_on:
+      api: { condition: service_healthy }
+
+  uptime-kuma:
+    <<: *service
+    image: louislam/uptime-kuma:2.5.14-slim
+    ports:
+      - "127.0.0.1:${UPTIME_PORT:-3001}:3001"
+    volumes:
+      - uptime:/app/data
+    networks: [edge, automation]
+
+networks:
+  edge:
+  automation:
+  data:
+    internal: true
+
+volumes:
+  postgres:
+  files:
+  n8n:
+  report-archive:
+  uptime:
