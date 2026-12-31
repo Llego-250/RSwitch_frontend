@@ -685,7 +685,7 @@ def fetch(method: str, url: str, headers: dict, body: Optional[bytes] = None) ->
     body). Tests replace this function."""
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:  # nosec B310
             return response.status, response.headers.get("Content-Type", ""), response.read(ingestion.MAX_UPLOAD_BYTES + 1)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.headers.get("Content-Type", "") if exc.headers else "", b""

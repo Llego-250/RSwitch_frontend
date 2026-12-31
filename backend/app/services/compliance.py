@@ -1051,8 +1051,8 @@ def _events(session: Session, participant_id: Optional[int] = None, *, register_
     lk = Lookups(session)
     requirements = {r.id: r for r in session.exec(select(ComplianceRequirement)).all()}
     links = session.exec(select(ComplianceCycleItem)).all()
-    cycle_by_sub = {l.submission_id: l.cycle_id for l in links if l.submission_id}
-    cycle_by_doc = {l.document_id: l.cycle_id for l in links if l.document_id}
+    cycle_by_sub = {link.submission_id: link.cycle_id for link in links if link.submission_id}
+    cycle_by_doc = {link.document_id: link.cycle_id for link in links if link.document_id}
     cycles = {c.id: c for c in session.exec(select(ComplianceCycle)).all()}
     events: list[dict] = []
 
