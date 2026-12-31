@@ -2,7 +2,7 @@
 
 For the RSwitch Technical team. It covers installing, running, backing up and securing RDIP (Option 1) on RSwitch's own servers.
 
-> The production `docker-compose` file, the n8n workflows and the scheduled backup scripts are a separate work item (S1 to S4). Until they are merged, sections 3 and 6 describe the manual steps.
+> Sections 2 to 7 use the Docker stack in `docker-compose.yml`.
 
 ## 1. Components
 
@@ -19,77 +19,55 @@ The API also runs the scheduled jobs. **Run exactly one API process**: a second 
 
 ## 2. Settings
 
-Copy `backend/.env.example` to `backend/.env`. Only the service account should be able to read it.
-
-| Setting | Production value |
-|---|---|
-| `DATABASE_URL` | PostgreSQL address, with a dedicated user |
-| `JWT_SECRET`, `ENCRYPTION_KEY` | Two different random values. The API refuses weak ones |
-| `STORAGE_BACKEND` and `MINIO_*` | `minio`, with new keys and not the sample values |
-| `CORS_ORIGINS`, `APP_BASE_URL` | The HTTPS address of the web application |
-| `SMTP_*`, `EMAIL_FROM` | RSwitch's mail server. While empty, email is recorded but not sent |
-| `WEBHOOK_URL`, `WEBHOOK_SECRET` | The n8n address and a third random value |
-| `RDIP_ENABLE_EXTENDED_MODULES` | `false` |
-| `MAX_ACTIVE_REQUESTS` | `20`. PostgreSQL must allow 2.5 times this many connections (50) |
-
-Generate a secret with:
+Create `.env` beside `docker-compose.yml`. The script writes new secrets and never replaces an existing file:
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
+python deploy/create_env.py <rdip-host>
 ```
 
-**Keep `ENCRYPTION_KEY` in RSwitch's password vault, apart from the backups.** If it is lost, stored integration credentials cannot be read.
+| Setting | Value |
+|---|---|
+| `RDIP_HOST`, `APP_BASE_URL` | The name staff use, and its HTTPS address |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | The first administrator. Used only while the database has no user |
+| `SMTP_*`, `EMAIL_FROM` | RSwitch's mail server. While `SMTP_HOST` is unset, Mailpit catches every message and nothing leaves the server |
+| `COMPLIANCE_TEAM_EMAIL`, `COMPLIANCE_LEAD_EMAIL`, `TECHNICAL_TEAM_EMAIL` | Who receives the n8n messages |
+| `BACKUP_DIR` | Best on another disk |
+
+The API refuses to start in production with weak, shared or sample secrets.
+
+**Keep `ENCRYPTION_KEY`, `N8N_ENCRYPTION_KEY` and `BACKUP_PASSPHRASE` in RSwitch's password vault, apart from the backups.** Without them, stored credentials and backups cannot be read.
 
 ## 3. Installing
 
-1. Create the PostgreSQL database and user, and the MinIO keys.
-2. Install the API with `pip install -r requirements.txt` in a virtual environment.
-3. Start it with one process:
+1. Put RSwitch's certificate in `deploy/certs` as `tls.crt` and `tls.key`. Without one, a self-signed certificate is created and browsers show a warning.
+2. Start everything. The first start takes several minutes, because n8n prepares its database.
 
    ```bash
-   uvicorn app.main:app --host 127.0.0.1 --port 8000
+   docker compose up --build --detach --wait
+   sh deploy/smoke_test.sh
    ```
+3. Sign in with the first administrator's account, change the password and set up MFA.
 
-   The supplied `backend/Dockerfile` starts with `--reload`, which is for development. Override the command in production.
-4. The first start creates the tables and one administrator, `admin@rswitch.rw`, with the demo password from `backend/README.md`. **Sign in at once, change the password and set up MFA**, before opening access to anyone else.
-5. Build the web application. `VITE_API_URL` is fixed at build time.
+Run **one** API container only: scheduled jobs run inside it. Never run `app.seed_demo` here; it refuses in production.
 
-   ```bash
-   VITE_API_URL=https://<rdip-host>/api VITE_FEATURE_EXTENDED=false npm run build
-   ```
-6. Serve `dist/` from the proxy.
+nginx redirects HTTP to HTTPS, sends the security headers, forwards `/api/` and allows 55 MB bodies (`deploy/nginx.conf`). PostgreSQL has no public port. n8n, Mailpit and Uptime Kuma listen on `127.0.0.1` only; use an SSH tunnel.
 
-Do **not** run `app.seed_demo` on the production database.
-
-### Proxy requirements
-
-- Return `index.html` for unknown paths, so that page addresses work after a refresh.
-- Forward `/api/` to the API and remove the `/api` prefix.
-- Allow request bodies of at least 55 MB, because uploads go up to 50 MB.
-- Send these headers. They were previously set by the cloud host's configuration, which has been removed:
-
-```
-Strict-Transport-Security: max-age=31536000
-Content-Security-Policy: frame-ancestors 'none'
-X-Frame-Options: DENY
-X-Content-Type-Options: nosniff
-Referrer-Policy: strict-origin-when-cross-origin
-Permissions-Policy: camera=(), geolocation=(), microphone=()
-```
+**File storage.** Files are kept in the `files` volume. MinIO is optional: its official images are no longer published, so `docker-compose.minio.yml` needs an image chosen by RSwitch in `MINIO_IMAGE`. That variant has not been tested. Choose before the first upload.
 
 ## 4. First configuration
 
 1. Invite the users. Create **at least two Compliance users**: with maker-checker on, nobody can review a file they uploaded.
-2. In Settings, check the expiry period (60 days), reminder days (14, 7, 1), maker-checker (on), internal-only email (off) and MFA (on).
+2. In Settings, check *Compliance controls* (expiry period 60 days, escalation after 1 day, maker-checker on, internal-only email off, personal data checks), the reminder days (14, 7, 1) and MFA (on).
 3. Enter the institutions with their type, then the document types: which institution types need each one, and which are critical.
-4. Create the n8n API keys with only the scopes each workflow needs (`backend/README.md`).
+4. Create the n8n keys (`automation/n8n/README.md`). Until then, the digest, report and audit workflows fail and email the technical team.
+5. In Uptime Kuma, create the account, then add an HTTP monitor for `http://api:8000/health/ready` every 60 seconds.
 
 ## 5. Daily operation
 
 | Check | How |
 |---|---|
-| API is up | `GET /health` returns `{"status": "ok"}`. It does not test the database |
-| Audit log is intact | `GET /audit-log/verify`. Save `head_hash` outside the server and send it back as `anchor` the next day |
+| API, database and storage are up | `GET /health/ready` returns 200, or 503 with the failed part |
+| Audit log is intact | `GET /audit-log/verify`. n8n does this daily at 06:00 and emails the `head_hash`. Keep those messages |
 | Webhooks arrive | Table `webhookdelivery`, rows with status `Failed` |
 | Email is sent | Settings, email log |
 
@@ -97,32 +75,32 @@ Permissions-Policy: camera=(), geolocation=(), microphone=()
 
 SRS targets: lose at most 1 hour of data, and be back within 4 hours.
 
-**Back up every hour:** the database and the MinIO bucket. The database only holds the names of files, so one without the other is not enough.
+The `backup` container saves the RDIP database, the n8n database and the stored files **every hour** and keeps them 14 days. They are encrypted with `BACKUP_PASSPHRASE` and carry checksums. **Copy `BACKUP_DIR` to another machine in Rwanda every hour**; the stack does not do this.
 
-```bash
-pg_dump --format=custom --file=rdip-$(date +%F-%H%M).dump "$DATABASE_URL"
-```
+| Task | Command |
+|---|---|
+| Back up now | `docker compose exec backup backup.sh once` |
+| Age of the newest backup | `docker compose exec backup backup.sh check` |
+| Rehearse a restore | `docker compose exec backup restore_test.sh` |
 
-Encrypt the backups and keep a copy on another machine in Rwanda.
+The rehearsal restores into a temporary database, then checks the users, the audit chain and that every stored file exists. It prints the time taken and touches no live data. Run it every quarter and write down the result.
 
-**Restore:**
+**Real restore on a new server**, with the same `.env`:
 
-1. Stop the API.
-2. Create an empty database, then run:
+1. `docker compose up --detach postgres`, then create an empty database and restore into it:
 
    ```bash
-   pg_restore --exit-on-error --no-owner --dbname="$DATABASE_URL" rdip-<date>.dump
+   docker compose run --rm --no-deps --volume rdip_files:/restored backup sh -c \
+     'createdb rswitch_restored && restore.sh rswitch_restored /backups/<folder> /restored'
    ```
-3. Restore the MinIO bucket from the same hour.
-4. Start the API with the **same** `ENCRYPTION_KEY`. It applies any missing migration.
-5. Check `GET /audit-log/verify`, then open one document and one report.
-
-Rehearse this every quarter and write down the time. The first drill is in `benchmarks/evaluation_report.md`.
+2. With the API stopped, swap the names in `psql`: rename `rswitch` to `rswitch_old`, then `rswitch_restored` to `rswitch`.
+3. Files must belong to the API's user: `docker compose run --rm --no-deps --user root api chown -R rdip /files`.
+4. `docker compose up --detach --wait`, then check `/audit-log/verify`, one document and one report.
 
 ## 7. Updating
 
-1. Back up.
-2. Install the new code and requirements, then start the API. Migrations run by themselves.
+1. Back up now.
+2. Get the new code, then `docker compose up --build --detach --wait`. Migrations run by themselves.
 3. If the API reports that the schema is behind the models, do not edit tables by hand. Contact the developers.
 4. To go back: stop the API, run `alembic downgrade <previous revision>` with the **new** code, then start the old code. Restore the backup if the downgrade would drop data you need.
 
@@ -140,14 +118,15 @@ Rehearse this every quarter and write down the time. The first drill is in `benc
 
 ## 9. Go-live checklist
 
-- [ ] The demo credentials panel is removed from the login page (`src/routes/login.tsx`)
+- [ ] The login page shows no demo accounts (`VITE_SHOW_DEMO_ACCOUNTS` is unset)
 - [ ] The first administrator's password is changed and MFA is set up
 - [ ] New secrets are generated; no sample value remains
 - [ ] The database password that was once committed to Git has been replaced at the provider
-- [ ] Development `--reload` is off
+- [ ] `APP_ENV` is unset or `production`
+- [ ] The three n8n keys exist, and a test digest arrived
 - [ ] TLS and the headers of section 3 are checked with a browser
 - [ ] Only the proxy is reachable from the staff network
-- [ ] Hourly backup works, and a restore on RSwitch's server took less than 4 hours
+- [ ] Hourly backup works, copies reach a second machine, and a restore on RSwitch's server took less than 4 hours
 - [ ] The load test passes on RSwitch's server
 - [ ] No Critical or High finding is open in the dependency and security scans
 - [ ] The legal references in SRS section 3 are confirmed

@@ -136,6 +136,11 @@ Every rule is enforced by the API. The interface only hides what a user cannot u
 | REQ-CTL-010 | Audit events SHALL be linked by hash so that changes to earlier events are detectable. |
 | REQ-CTL-011 | API keys SHALL be limited to named scopes and SHALL never exceed their creator's rights. |
 | REQ-CTL-012 | Modules outside Option 1 SHALL be unavailable unless switched on. |
+| REQ-CTL-013 | The number of days before an overdue item is escalated SHALL be adjustable (default 1 day). |
+| REQ-CTL-014 | The dashboard SHALL show expired, missing and expiring documents, and files waiting for review. |
+| REQ-CTL-015 | In production, RDIP SHALL refuse sample or shared secrets and demo data. |
+| REQ-CTL-016 | RDIP SHALL report whether its database and file storage can be reached. |
+| REQ-CTL-017 | MFA secrets SHALL be stored encrypted. |
 
 ### 5.5 Reports, notifications and administration
 

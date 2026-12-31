@@ -49,6 +49,11 @@ A listed test shows that the behaviour is covered. It does not replace acceptanc
 | REQ-CTL-010 | Tamper-evident audit | `test_security.py::test_events_are_linked_and_verify`<br>`test_security.py::test_edited_event_is_detected`<br>`test_security.py::test_deleted_event_is_detected`<br>**E2E** |
 | REQ-CTL-011 | Scoped API keys | `test_security.py::test_scoped_key_reaches_only_its_own_endpoints`<br>`test_security.py::test_nobody_grants_a_key_more_than_their_own_role` |
 | REQ-CTL-012 | Deferred modules off | `test_compliance_controls.py::test_extended_modules_are_off_by_default` |
+| REQ-CTL-013 | Adjustable escalation | `test_compliance.py::test_escalation_waits_for_the_configured_number_of_days` |
+| REQ-CTL-014 | Compliance dashboard | `test_dashboard.py::test_document_health_counts_match_the_documents_page`<br>`test_dashboard.py::test_document_health_follows_the_institution_filter`<br>`test_dashboard.py::test_pending_reviews_matches_the_queue_and_marks_own_uploads` |
+| REQ-CTL-015 | Production start-up rules | `test_deployment.py::test_production_refuses_sample_or_shared_secrets`<br>`test_deployment.py::test_production_needs_a_password_for_the_first_administrator` |
+| REQ-CTL-016 | Readiness check | `test_deployment.py::test_readiness_checks_the_database_and_the_file_store` |
+| REQ-CTL-017 | Encrypted MFA secrets | `test_deployment.py::test_mfa_secret_is_encrypted_at_rest` |
 | REQ-RPT-001 | Reports by role | `test_reports.py::test_generate_permission_matrix`<br>`test_reports.py::test_audit_pack_has_every_section_for_one_institution`<br>`test_reports.py::test_network_compliance_agrees_with_the_documents_page` |
 | REQ-RPT-003 | PDF and Excel | `test_reports.py::test_every_format_is_produced_and_non_empty`<br>**E2E** |
 | REQ-RPT-004 | Report history | `test_reports.py::test_history_lists_name_type_date_author_and_download_link` |
