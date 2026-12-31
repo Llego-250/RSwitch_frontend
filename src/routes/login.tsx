@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import { LOGOUT_NOTICE_KEY, useAuth } from "@/context/AuthContext";
-import { demoAccountsEnabled } from "@/lib/demo";
 import { api, errorMessage } from "@/lib/api";
 import { usePasswordPolicy } from "@/lib/queries";
 import {
@@ -27,7 +26,7 @@ export const Route = createFileRoute("/login")({
   component: Login,
 });
 
-const DemoAccounts = demoAccountsEnabled(import.meta.env)
+const DemoAccounts = __SHOW_DEMO_ACCOUNTS__
   ? lazy(() => import("@/components/DemoAccounts"))
   : null;
 

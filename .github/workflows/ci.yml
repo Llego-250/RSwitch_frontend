@@ -61,6 +61,8 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: The build contains no demo account
+        run: '! grep -rq "Rdip-Demo-" dist'
 
   e2e:
     runs-on: ubuntu-latest
