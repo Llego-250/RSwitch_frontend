@@ -55,3 +55,6 @@ class Submission(SQLModel, table=True):
     status: str = "Submitted"
     rejection_reason: str = ""
     replaces_submission_id: Optional[int] = None
+    uploaded_by_id: Optional[int] = Field(default=None, foreign_key="user.id")
+    checksum_sha256: str = ""
+    pii_findings: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False, server_default="{}"))

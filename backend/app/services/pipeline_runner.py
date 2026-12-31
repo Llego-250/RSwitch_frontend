@@ -28,6 +28,7 @@ from uuid import uuid4
 from sqlalchemy import update
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.core import crypto
 from app.db import engine
 from app.models.enums import IntegrationSource, IntegrationStatus, SubmissionResult, UserRole
@@ -348,7 +349,7 @@ def run_job(job_id: int, *, quiet: bool = False) -> Optional[str]:
             session.rollback()
             run.fail(f"Unexpected {type(exc).__name__} during {run.step} — details are in the server log")
         status = run.job.status
-    if status == C and not quiet:
+    if status == C and not quiet and settings.rdip_enable_extended_modules:
         _after_load()
     return status
 
@@ -549,6 +550,7 @@ class _Run:
                 participant_id=old.participant_id, integration_id=old.integration_id, template_id=template.id,
                 requirement_id=old.requirement_id, replaces_submission_id=old.id, period=old.period,
                 filename=old.filename, storage_key=old.storage_key, uploaded_by=f"Reprocessed by {self.job.triggered_by}",
+                uploaded_by_id=old.uploaded_by_id, checksum_sha256=old.checksum_sha256, pii_findings=old.pii_findings,
                 result=SubmissionResult.passed, status="Submitted", records_received=len(table.rows),
                 warning_count=len(warnings), warnings=warnings[: ingestion.MAX_STORED_ISSUES],
             )
@@ -562,8 +564,14 @@ class _Run:
 
     def record_pulled(self, data: bytes, filename: str, errors: list, warnings: list, records: int,
                       template_id: Optional[int] = None) -> None:
+        from app.services import audit, upload_guard
         from app.storage import put_file
 
+        try:
+            checked = upload_guard.scan(self.session, filename, data)
+        except upload_guard.PersonalDataBlocked as blocked:
+            audit.record(self.session, "UPLOAD_BLOCKED", f"JOB-{self.job.id} {self.integration.source_name}: {blocked}", status="WARNING")
+            raise JobFailed(f"The data contains {blocked} and was not stored (Law 058/2021)") from None
         ext = ingestion.file_extension(filename)
         key = f"submissions/{self.participant.id}/{uuid4()}-{filename}"
         put_file(key, data, ingestion.CONTENT_TYPES.get(ext, "application/octet-stream"))
@@ -582,7 +590,7 @@ class _Run:
         submission = Submission(
             participant_id=self.participant.id, integration_id=self.integration.id, template_id=template_id,
             requirement_id=requirement_id, period=datetime.utcnow().strftime("%d %B %Y"), filename=filename,
-            storage_key=key, uploaded_by="Automated API sync",
+            storage_key=key, uploaded_by="Automated API sync", checksum_sha256=checked.checksum, pii_findings=checked.findings,
             result=SubmissionResult.failed if errors else SubmissionResult.passed,
             status="Validation Failed" if errors else "Submitted", records_received=records,
             error_count=len(errors), errors=errors[: ingestion.MAX_STORED_ISSUES],

@@ -6,8 +6,6 @@ dedupe keys make every tick idempotent.
 AI alerts are not raised here: the AI module dispatches ai_alert_generated
 when it creates an alert."""
 
-from datetime import date
-
 from sqlmodel import Session, select
 
 from app.models.document import ComplianceDocument, RequiredDocumentType
@@ -15,7 +13,7 @@ from app.models.enums import UserRole
 from app.models.integration import Integration
 from app.models.participant import Participant
 from app.services import notify
-from app.services.compliance import is_on_file
+from app.services.compliance import is_on_file, today_for
 from app.services.settings_store import get_setting
 
 # Integration statuses that mean "the integration fails" (§13). Both the
@@ -55,7 +53,7 @@ def _document_expiry(session: Session, participants: dict) -> int:
     compliance = notify.users_with_roles(session, UserRole.compliance)
     leads = sorted(int(d) for d in get_setting(session, "reminders")["days_before"])
     types = {t.id: t.name for t in session.exec(select(RequiredDocumentType)).all()}
-    today = date.today()
+    today = today_for(session)
     sent = 0
     for d in session.exec(select(ComplianceDocument).where(ComplianceDocument.expiry_date != None)).all():  # noqa: E711
         if not is_on_file(d):

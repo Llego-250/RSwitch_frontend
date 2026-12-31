@@ -11,7 +11,8 @@ key, so a tick never repeats a reminder or an escalation.
   Deadline passed without an acceptable submission → status Overdue,
     submission_overdue to Compliance users, an escalation to senior
     Compliance users (§6.5 step 4), and an overdue reminder to the
-    participant's contact — repeated weekly while it still owes the file."""
+    participant's contact — repeated weekly while it still owes the file.
+  Critical document expired → an incident is opened for it."""
 
 from datetime import date
 from typing import Optional
@@ -21,7 +22,7 @@ from sqlmodel import Session, select
 from app.models.compliance import ComplianceCycle, ComplianceRequirement
 from app.models.enums import UserRole
 from app.models.participant import Participant
-from app.services import notify
+from app.services import incidents, notify
 from app.services.compliance import (
     APPROVED,
     OUTSTANDING,
@@ -41,7 +42,8 @@ def run(session: Session, today: Optional[date] = None) -> dict:
     changed = refresh_statuses(session, today)
     reminders = send_deadline_reminders(session, today)
     overdue = escalate_overdue(session, today)
-    return {"status_changes": changed, "reminders": reminders, "overdue_notices": overdue}
+    opened = incidents.open_for_expired_documents(session, today)
+    return {"status_changes": changed, "reminders": reminders, "overdue_notices": overdue, "incidents_opened": opened}
 
 
 def _open_cycles(session: Session):
@@ -70,6 +72,12 @@ def refresh_statuses(session: Session, today: date) -> int:
             changed += 1
     session.commit()
     return changed
+
+
+def _contact(session: Session, participant: Participant) -> str:
+    """The institution's address, or "" when email stays internal."""
+    address = participant.primary_contact_email
+    return address if address and notify.may_email(session, address) else ""
 
 
 def lead_times(session: Session) -> list[int]:
@@ -111,9 +119,9 @@ def send_deadline_reminders(session: Session, today: date) -> int:
             link="/compliance", severity="warning" if left <= 7 else "info",
             dedupe_key=f"compliance_deadline_reminder:{cycle.id}:{cycle.due_date.isoformat()}:{lead}",
         )
-        if participant.primary_contact_email:
+        if contact := _contact(session, participant):
             sent += send_each(
-                session, "participant_deadline_reminder", [participant.primary_contact_email],
+                session, "participant_deadline_reminder", [contact],
                 title=f"Reminder: {what} due {due}",
                 message="",
                 email_subject=f"[RSwitch] Reminder: {requirement.requirement_name} due {due}",
@@ -147,10 +155,10 @@ def escalate_overdue(session: Session, today: date) -> int:
         sent += send_each(session, "submission_overdue", seniors, title=f"Escalation: submission overdue — {participant.name}",
                           message=detail + " Escalated to senior Compliance (§6.5).", link="/compliance", severity="alert",
                           dedupe_key=f"submission_overdue_escalation:{key}")
-        if cycle.stage in OUTSTANDING and participant.primary_contact_email and participant.status == "Active":
+        if cycle.stage in OUTSTANDING and participant.status == "Active" and (contact := _contact(session, participant)):
             week = days // PARTICIPANT_OVERDUE_REPEAT_DAYS
             sent += send_each(
-                session, "participant_deadline_reminder", [participant.primary_contact_email],
+                session, "participant_deadline_reminder", [contact],
                 title=f"Overdue: {what}", message="",
                 email_subject=f"[RSwitch] Overdue: {requirement.requirement_name} was due {due}",
                 email_body=_participant_email(participant, requirement, cycle, due,

@@ -9,7 +9,9 @@ from typing import Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
@@ -17,9 +19,10 @@ from app.core.permissions import require_cap
 from app.db import get_session
 from app.models.compliance import ComplianceRequirement
 from app.models.document import ComplianceDocument, RequiredDocumentType
+from app.models.enums import DocumentStatus, InstitutionType
 from app.models.participant import Participant
 from app.models.user import User
-from app.services import audit, compliance
+from app.services import audit, compliance, upload_guard, webhooks
 from app.services.compliance import document_status, is_on_file
 from app.storage import get_file, put_file
 
@@ -36,18 +39,46 @@ def list_document_types(session: Session = Depends(get_session), _: User = Depen
     return session.exec(select(RequiredDocumentType).order_by(RequiredDocumentType.name)).all()
 
 
-@router.post("/types", response_model=RequiredDocumentType, status_code=201)
-def add_document_type(doc_type: RequiredDocumentType, request: Request, session: Session = Depends(get_session),
-                      user: User = Depends(manage)):
-    if not (doc_type.name or "").strip():
+class DocumentTypeIn(BaseModel):
+    name: str
+    renewal_months: Optional[int] = Field(None, ge=1, le=120)
+    institution_types: list[InstitutionType] = []
+    is_critical: bool = False
+
+
+def _apply_type(session: Session, doc_type: RequiredDocumentType, body: DocumentTypeIn) -> None:
+    name = body.name.strip()
+    if not name:
         raise validation_error([problem("name", "required", "Name the document type.")])
-    if session.exec(select(RequiredDocumentType).where(RequiredDocumentType.name == doc_type.name.strip())).first():
+    if session.exec(select(RequiredDocumentType.id).where(RequiredDocumentType.name == name,
+                                                          RequiredDocumentType.id != doc_type.id)).first():
         raise validation_error([problem("name", "unique", "This document type already exists.")], 409)
-    doc_type.name = doc_type.name.strip()
+    doc_type.name, doc_type.renewal_months, doc_type.is_critical = name, body.renewal_months, body.is_critical
+    doc_type.institution_types = sorted({t.value for t in body.institution_types})
     session.add(doc_type)
     session.commit()
     session.refresh(doc_type)
+
+
+@router.post("/types", response_model=RequiredDocumentType, status_code=201)
+def add_document_type(body: DocumentTypeIn, request: Request, session: Session = Depends(get_session),
+                      user: User = Depends(manage)):
+    """An empty institution_types list means every institution needs it."""
+    doc_type = RequiredDocumentType(name="")
+    _apply_type(session, doc_type, body)
     audit.record(session, "DOCUMENT_TYPE_CREATE", doc_type.name, user, request)
+    return doc_type
+
+
+@router.put("/types/{doc_type_id}", response_model=RequiredDocumentType)
+def update_document_type(doc_type_id: int, body: DocumentTypeIn, request: Request, session: Session = Depends(get_session),
+                         user: User = Depends(manage)):
+    doc_type = session.get(RequiredDocumentType, doc_type_id)
+    if doc_type is None:
+        raise HTTPException(status_code=404, detail="The requested record could not be found.")
+    _apply_type(session, doc_type, body)
+    audit.record(session, "DOCUMENT_TYPE_UPDATE", f"{doc_type.name}: {', '.join(doc_type.institution_types) or 'all institutions'}"
+                 f"{', critical' if doc_type.is_critical else ''}", user, request)
     return doc_type
 
 
@@ -68,10 +99,14 @@ async def upload_document(
     participant's Document requirement for this type (the one named, or the
     active one) so its cycle moves to Submitted and awaits review."""
     problems = []
-    if not session.get(Participant, participant_id):
+    participant = session.get(Participant, participant_id)
+    doc_type = session.get(RequiredDocumentType, doc_type_id)
+    if participant is None:
         problems.append(problem("participant_id", "exists", "Choose a participant."))
-    if not session.get(RequiredDocumentType, doc_type_id):
+    if doc_type is None:
         problems.append(problem("doc_type_id", "exists", "Choose the document type."))
+    elif participant and not doc_type.applies_to(participant.type):
+        problems.append(problem("doc_type_id", "applicability", f"{doc_type.name} is not required from a {participant.type}."))
     expiry = None
     if expiry_date:
         try:
@@ -95,31 +130,42 @@ async def upload_document(
         raise HTTPException(status_code=413, detail="The uploaded file exceeds the 50 MB maximum size.")
     if not data:
         raise validation_error([problem("file", "required", "The file is empty.")])
+    checked = await run_in_threadpool(upload_guard.check, session, file, data, upload_guard.DOCUMENT_TYPES, current_user, request)
     requirement = requirement or compliance.document_requirement(session, participant_id, doc_type_id)
+    needs_review = requirement is not None or compliance.maker_checker_on(session)
 
-    storage_key = f"documents/{participant_id}/{uuid4()}-{file.filename}"
-    put_file(storage_key, data, file.content_type or "application/octet-stream")
+    filename = upload_guard.safe_filename(file.filename)
+    storage_key = f"documents/{participant_id}/{uuid4()}-{filename}"
+    put_file(storage_key, data, "application/octet-stream")
     doc = ComplianceDocument(
         participant_id=participant_id,
         doc_type_id=doc_type_id,
-        filename=file.filename,
+        filename=filename,
         storage_key=storage_key,
         expiry_date=expiry,
         notes=notes,
         uploaded_by=current_user.full_name or current_user.email,
+        uploaded_by_id=current_user.id,
+        checksum_sha256=checked.checksum,
+        pii_findings=checked.findings,
+        pii_scan=checked.scan,
         requirement_id=requirement.id if requirement else None,
-        review_status=compliance.SUBMITTED if requirement else "",
+        review_status=compliance.SUBMITTED if needs_review else "",
         replaces_document_id=replaces_document_id,
     )
     session.add(doc)
+    session.flush()
+    webhooks.enqueue_document(session, webhooks.DOCUMENT_SUBMITTED, doc)
     session.commit()
     session.refresh(doc)
     if requirement:
         compliance.link_document(session, doc)
         session.refresh(doc)
-    audit.record(session, "DOCUMENT_UPLOAD", f"DOC-{doc.id} {file.filename} for participant #{participant_id}"
-                 + (f" (REQ-{requirement.id})" if requirement else ""), current_user, request)
-    return compliance.document_out(doc, compliance.today_for(session))
+    audit.record(session, "DOCUMENT_UPLOAD", f"DOC-{doc.id} {filename} for participant #{participant_id}"
+                 + (f" (REQ-{requirement.id})" if requirement else "")
+                 + (f", flagged: {upload_guard.describe(checked.findings)}" if checked.findings else ""),
+                 current_user, request, status="WARNING" if checked.findings else "SUCCESS")
+    return compliance.document_out(doc, compliance.today_for(session), compliance.expiring_soon_days(session))
 
 
 @router.get("/{document_id}/download")
@@ -147,14 +193,20 @@ def _on_file_by_type(docs: list[ComplianceDocument]) -> dict[int, ComplianceDocu
 
 @router.get("/participant/{participant_id}")
 def documents_for_participant(participant_id: int, session: Session = Depends(get_session), _: User = Depends(view)):
+    participant = session.get(Participant, participant_id)
+    if participant is None:
+        raise HTTPException(status_code=404, detail="The requested record could not be found.")
     doc_types = session.exec(select(RequiredDocumentType)).all()
     docs = session.exec(select(ComplianceDocument).where(ComplianceDocument.participant_id == participant_id)).all()
     by_type = _on_file_by_type(list(docs))
+    today, soon_days = compliance.today_for(session), compliance.expiring_soon_days(session)
 
     rows = []
     for doc_type in doc_types:
+        if not doc_type.applies_to(participant.type):
+            continue
         doc = by_type.get(doc_type.id)
-        status = "Missing" if doc is None else document_status(doc)
+        status = "Missing" if doc is None else document_status(doc, today, soon_days)
         rows.append({"doc_type": doc_type, "document": doc.model_dump(exclude={"storage_key"}) if doc else None, "status": status})
     return rows
 
@@ -162,28 +214,6 @@ def documents_for_participant(participant_id: int, session: Session = Depends(ge
 @router.get("/roster")
 def roster_document_status(session: Session = Depends(get_session), _: User = Depends(view)):
     """Expiring, expired and missing documents across the whole roster."""
-    participants = session.exec(select(Participant)).all()
-    doc_types = session.exec(select(RequiredDocumentType)).all()
-    docs = session.exec(select(ComplianceDocument)).all()
-
-    docs_by_participant: dict[int, list[ComplianceDocument]] = {}
-    for doc in docs:
-        docs_by_participant.setdefault(doc.participant_id, []).append(doc)
-
-    needs_attention = []
-    for participant in participants:
-        participant_docs = _on_file_by_type(docs_by_participant.get(participant.id, []))
-        for doc_type in doc_types:
-            doc = participant_docs.get(doc_type.id)
-            status = "Missing" if doc is None else document_status(doc)
-            if status != "On File":
-                needs_attention.append(
-                    {
-                        "participant_id": participant.id,
-                        "participant_name": participant.name,
-                        "doc_type": doc_type.name,
-                        "status": status,
-                        "expiry_date": doc.expiry_date if doc else None,
-                    }
-                )
-    return needs_attention
+    return [{"participant_id": r["participant_id"], "participant_name": r["participant_name"], "doc_type": r["doc_type"],
+             "status": r["expiry_status"], "expiry_date": r["expiry_date"]}
+            for r in compliance.document_rows(session) if r["expiry_status"] != DocumentStatus.on_file.value]

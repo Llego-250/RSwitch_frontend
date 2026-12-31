@@ -86,6 +86,7 @@ function userMessage(status: number, path: string, detail: unknown, code?: strin
   const serverText = typeof detail === "string" && detail.trim() ? detail : undefined;
   if (serverText && (AUTH_FLOW_PATHS.some((p) => path.startsWith(p)) || (status === 401 && code)))
     return serverText;
+  if (serverText && code === "maker_checker") return serverText;
   if ([400, 409, 422].includes(status)) {
     if (serverText) return serverText;
     const fields = toFieldErrors(detail);

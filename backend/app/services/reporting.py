@@ -160,7 +160,7 @@ REPORT_TYPES: dict[str, ReportType] = {
             generate=frozenset({C}), view=frozenset({M, T}),
             filters=("participant_id", "institution_type", "region", "risk_level"),
             columns=_cols(("participant", "Participant", 1.8), ("type", "Type", 1.0), ("required", "Required", 0.7, "int"),
-                          ("valid", "Valid", 0.6, "int"), ("expiring", "Expiring within 60 days", 0.8, "int"),
+                          ("valid", "Valid", 0.6, "int"), ("expiring", "Expiring soon", 0.8, "int"),
                           ("expired", "Expired", 0.7, "int"), ("missing", "Missing", 0.7, "int"),
                           ("in_review", "Awaiting review", 0.8, "int"), ("rate", "Compliance rate", 0.8, "pct"),
                           ("open_incidents", "Open incidents", 0.8, "int")),

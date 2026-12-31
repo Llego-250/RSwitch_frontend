@@ -19,8 +19,7 @@ from app.core.permissions import FORBIDDEN, has_cap, require_cap
 from app.core.security import granted_scopes
 from app.db import get_session
 from app.models.admin import ReportRun, ReportSchedule, ReportTemplate
-from app.models.document import ComplianceDocument, RequiredDocumentType
-from app.models.enums import REGIONS, UNRESOLVED_INCIDENT_STATUSES, InstitutionType, IntegrationStatus, IssueSeverity, SubmissionResult
+from app.models.enums import REGIONS, UNRESOLVED_INCIDENT_STATUSES, DocumentStatus, InstitutionType, IntegrationStatus, IssueSeverity, SubmissionResult
 from app.models.governance import GovernanceCommittee
 from app.models.integration import Integration, IntegrationMode
 from app.models.issue import Issue
@@ -28,7 +27,7 @@ from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.user import User
 from app.services import audit, inclusion, reporting
-from app.services.compliance import document_status
+from app.services.compliance import document_rows
 from app.services.reporting import run_due_schedules  # noqa: F401 — the scheduler's entry point
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
@@ -260,18 +259,7 @@ def overview(session: Session = Depends(get_session), _: User = Depends(view)):
     participants = session.exec(select(Participant)).all()
     integrations = session.exec(select(Integration)).all()
     open_issues = session.exec(select(Issue).where(Issue.status.in_(UNRESOLVED_INCIDENT_STATUSES))).all()
-    doc_types = session.exec(select(RequiredDocumentType)).all()
-    docs = session.exec(select(ComplianceDocument)).all()
-    docs_by_participant: dict[int, dict[int, ComplianceDocument]] = {}
-    for doc in docs:
-        docs_by_participant.setdefault(doc.participant_id, {})[doc.doc_type_id] = doc
-    needing_attention = 0
-    for participant in participants:
-        mine = docs_by_participant.get(participant.id, {})
-        for doc_type in doc_types:
-            doc = mine.get(doc_type.id)
-            if doc is None or document_status(doc) != "On File":
-                needing_attention += 1
+    needing_attention = sum(1 for r in document_rows(session) if r["expiry_status"] != DocumentStatus.on_file.value)
     return {
         "participants_total": len(participants),
         "participants_connected": sum(1 for i in integrations if i.status == IntegrationStatus.healthy),

@@ -24,6 +24,7 @@ from app.models.admin import ApiKey, EmailOutbox
 from app.models.user import User
 from app.services import audit, notify, reporting
 from app.services.settings_store import DEFAULTS, all_settings, get_setting, put_setting
+from app.services.upload_guard import BLOCK, FLAG
 from app.storage import get_file, put_file
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
@@ -178,6 +179,13 @@ def _check(key: str, value: dict) -> list[dict]:
         for field in ("days_before", "action_item_days_before"):
             if field in value:
                 problems.extend(_lead_times(f"reminders.{field}", value[field]))
+    elif key == "compliance":
+        days = value.get("expiring_soon_days")
+        if days is not None and not (isinstance(days, int) and 1 <= days <= 365):
+            problems.append(problem("compliance.expiring_soon_days", "range", "Enter a whole number of days from 1 to 365."))
+    elif key == "upload_guard":
+        problems.extend(problem(f"upload_guard.{field}", "enum", "Choose block or flag.")
+                        for field, v in value.items() if field in defaults and v not in (BLOCK, FLAG))
     elif key == "notifications":
         events = value.get("events", {})
         if not isinstance(events, dict):

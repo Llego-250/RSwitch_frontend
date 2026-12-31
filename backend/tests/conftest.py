@@ -13,6 +13,7 @@ if "DATABASE_URL" not in os.environ:
     os.environ.setdefault("LOCAL_STORAGE_DIR", f"{_tmp}/storage")
 os.environ.setdefault("JWT_SECRET", "test-only-secret-not-for-production-0123456789")
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
+os.environ.setdefault("RDIP_ENABLE_EXTENDED_MODULES", "true")
 
 # Parallel runs hand each worker a copy of one seeded database.
 if os.environ.get("RDIP_TEST_DB_SEEDED") != "1":

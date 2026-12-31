@@ -161,7 +161,8 @@ def make_key(*scopes: str, email: str = COMPLIANCE) -> dict:
 
 OPEN_TO_SCOPES = {
     "audit:verify": {("get", "/audit-log/verify")},
-    "compliance:read": {("get", "/compliance/calendar"), ("get", "/compliance/documents")},
+    "compliance:read": {("get", "/compliance/calendar"), ("get", "/compliance/documents"),
+                        ("get", "/compliance/expiring-summary")},
     "reports:generate": {("post", "/reports/generate"), ("get", "/reports/1"), ("get", "/reports/1/download")},
 }
 

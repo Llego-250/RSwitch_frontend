@@ -23,6 +23,8 @@ from app.services import audit, pipeline_jobs, pipeline_runner
 from app.services.settings_store import get_setting, put_setting
 
 router = APIRouter(prefix="/pipelines", tags=["Pipelines"])
+# Integrations and Settings need these even without extended modules.
+shared_router = APIRouter(prefix="/pipelines", tags=["Pipelines"])
 
 view = require_cap("pipelines.view")
 manage = require_cap("pipelines.manage")
@@ -266,7 +268,7 @@ def update_config(config_id: int, body: ConfigUpdate, request: Request, session:
     return config_out(session, config)
 
 
-@router.get("/cron-preview")
+@shared_router.get("/cron-preview")
 def cron_preview(expr: str, session: Session = Depends(get_session), _: User = Depends(view)):
     """Validates a cron expression and shows its next runs (UTC), so the form
     can flag a bad schedule next to the input (§20.2)."""
@@ -285,12 +287,12 @@ class PipelineSettingsIn(BaseModel):
     overdue_grace_days: Optional[int] = None
 
 
-@router.get("/settings")
+@shared_router.get("/settings")
 def read_settings(session: Session = Depends(get_session), _: User = Depends(require_cap("settings.view"))):
     return get_setting(session, "pipelines")
 
 
-@router.put("/settings")
+@shared_router.put("/settings")
 def write_settings(body: PipelineSettingsIn, request: Request, session: Session = Depends(get_session),
                    user: User = Depends(require_cap("settings.manage"))):
     problems: list[dict] = []

@@ -9,7 +9,9 @@ from sqlmodel import SQLModel, Session, create_engine, select
 
 from app.config import settings
 
-engine = create_engine(settings.database_url, echo=False)
+# Room for active requests, nested sessions and background jobs.
+engine = create_engine(settings.database_url, echo=False, pool_size=settings.max_active_requests,
+                       max_overflow=settings.max_active_requests + 10)
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 BASELINE_REVISION = "0001"

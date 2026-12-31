@@ -17,7 +17,7 @@ class ComplianceRequirement(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     participant_id: int = Field(foreign_key="participant.id", index=True)  # the responsible participant
     requirement_name: str
-    regulatory_reference: str = ""  # e.g. "BNR Directive 07/2024"
+    regulatory_reference: str = ""  # e.g. "Law 061/2021"
     # Data Return (file validated against template_id) | Document (doc_type_id).
     kind: str = "Data Return"
     template_id: Optional[int] = Field(default=None, foreign_key="ingestiontemplate.id")

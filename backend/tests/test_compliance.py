@@ -68,7 +68,7 @@ def today() -> date:
 def create_requirement(participant_id: int, *, template_id=None, doc_type_id=None, kind="Data Return", frequency="Monthly",
                        due: date | None = None, name: str = "Monthly transaction return", email: str = COMPLIANCE):
     return c().post("/compliance/requirements", headers=h(email), json={
-        "participant_id": participant_id, "requirement_name": name, "regulatory_reference": "BNR Directive 07/2024",
+        "participant_id": participant_id, "requirement_name": name, "regulatory_reference": "Law 061/2021",
         "kind": kind, "template_id": template_id, "doc_type_id": doc_type_id, "frequency": frequency,
         "due_date": (due or today() + timedelta(days=10)).isoformat()})
 
@@ -86,7 +86,7 @@ def upload(participant_id: int, requirement_id: int, rows=GOOD_ROWS, *, email=CO
     return c().post("/compliance/submissions", data=fields, files={"file": ("r.csv", csv_bytes(rows), "text/csv")}, headers=h(email))
 
 
-def review(submission_id: int, decision: str, *, email=COMPLIANCE, reason: str = "", notes: str = ""):
+def review(submission_id: int, decision: str, *, email=COMPLIANCE_LEAD, reason: str = "", notes: str = ""):
     return c().put(f"/compliance/submissions/{submission_id}/review", headers=h(email),
                    json={"decision": decision, "rejection_reason": reason, "notes": notes})
 
@@ -133,7 +133,7 @@ def test_due_date_must_be_future_and_manage_is_compliance_only():
     r = create_requirement(participant["id"], template_id=template["id"])
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["submission_status"] == "Pending" and len(body["cycles"]) == 1 and body["regulatory_reference"] == "BNR Directive 07/2024"
+    assert body["submission_status"] == "Pending" and len(body["cycles"]) == 1 and body["regulatory_reference"] == "Law 061/2021"
     assert create_requirement(participant["id"], template_id=template["id"]).status_code == 409  # same name, still active
     # Management and Technical view the register.
     rows = c().get(f"/compliance/requirements?participant_id={participant['id']}", headers=h(TECHNICAL)).json()
@@ -238,7 +238,7 @@ def test_full_lifecycle_with_illegal_transitions():
     assert notified(COMPLIANCE, f"submission_approved:SUB-{fixed['id']}") == 1
     with Session(engine) as s:
         sub = s.get(Submission, fixed["id"])
-        assert sub.reviewed_by == "Compliance Officer" and sub.review_status == "Approved" and sub.review_note == "Reconciled"
+        assert sub.reviewed_by == "Head of Compliance" and sub.review_status == "Approved" and sub.review_note == "Reconciled"
 
 
 def test_approval_rolls_next_cycle_for_each_frequency():

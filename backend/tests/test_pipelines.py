@@ -46,18 +46,24 @@ class BlockingFetch:
         self.entered = threading.Event()
         self.release = threading.Event()
         self.inner = http_fetch_via_app()
+        self.url = ""
 
     def __call__(self, method, url, headers, body=None):
+        if not self.url or not url.startswith(self.url):  # a scheduled job
+            return self.inner(method, url, headers, body)
         self.entered.set()
         self.release.wait(30)
         return self.inner(method, url, headers, body)
 
 
-def _automated_source() -> tuple[dict, dict]:
+def _automated_source(blocker: BlockingFetch | None = None) -> tuple[dict, dict]:
     participant = make_participant(type="E-money Issuer")
+    url = f"http://testserver/integrations/demo-feed/{participant['code']}"
+    if blocker:
+        blocker.url = url
     template = make_template(participant["id"], FEED_COLUMNS, name="Hourly summary")
     source = make_source(participant["id"], template["id"], integration_mode="Automated API",
-                         endpoint_url=f"http://testserver/integrations/demo-feed/{participant['code']}",
+                         endpoint_url=url,
                          auth_type="API Key", credentials={"api_key": demo_feed_key(participant["code"])})
     return participant, source
 
@@ -75,7 +81,7 @@ def test_job_lifecycle_queued_running_completed():
     blocker = BlockingFetch()
     pipeline_runner.fetch = blocker
     try:
-        _, feed = _automated_source()
+        _, feed = _automated_source(blocker)
         busy = client().post(f"/integrations/{feed['id']}/sync", headers=h(TECHNICAL)).json()
         assert blocker.entered.wait(15), "worker never picked the job up"
         assert _get(f"/pipelines/jobs/{busy['id']}")["status"] == "Running"
@@ -153,7 +159,7 @@ def test_stop_running_job_pauses_and_can_be_reprocessed():
     blocker = BlockingFetch()
     pipeline_runner.fetch = blocker
     try:
-        _, source = _automated_source()
+        _, source = _automated_source(blocker)
         job = client().post(f"/integrations/{source['id']}/sync", headers=h(TECHNICAL)).json()
         assert blocker.entered.wait(15)
         r = client().post(f"/pipelines/jobs/{job['id']}/stop", headers=h(TECHNICAL))
@@ -180,7 +186,7 @@ def test_stop_queued_job_is_paused_at_once():
     blocker = BlockingFetch()
     pipeline_runner.fetch = blocker
     try:
-        _, feed = _automated_source()
+        _, feed = _automated_source(blocker)
         busy = client().post(f"/integrations/{feed['id']}/sync", headers=h(TECHNICAL)).json()
         assert blocker.entered.wait(15)
         participant, _, _ = setup_manual()

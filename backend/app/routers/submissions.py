@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlmodel import Session, select
 
@@ -20,7 +21,7 @@ from app.models.pipeline import PipelineJob
 from app.models.submission import Submission
 from app.models.template import IngestionTemplate
 from app.models.user import User
-from app.services import audit, ingestion
+from app.services import audit, ingestion, upload_guard
 from app.storage import get_file
 
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
@@ -238,6 +239,7 @@ async def upload_submission(
                 or not requirement.active):
             raise validation_error([problem("requirement_id", "exists", "Choose one of this participant's active data return requirements.")])
 
+    checked = await run_in_threadpool(upload_guard.check, session, file, data, upload_guard.RETURN_TYPES, current_user, request)
     integration = _upload_target(session, participant, integration_id)
     template = ingestion.resolve_template(session, participant.id, requirement=requirement, integration=integration)
     if template is None:
@@ -259,6 +261,8 @@ async def upload_submission(
         uploaded_by=current_user.full_name or current_user.email,
         requirement_id=requirement.id if requirement else None,
         replaces_submission_id=replaces.id if replaces else None,
+        uploaded_by_id=current_user.id,
+        pii_findings=checked.findings,
     )
     submission = outcome.submission
     note = f" (corrects SUB-{replaces.id})" if replaces else ""

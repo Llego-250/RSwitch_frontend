@@ -9,6 +9,7 @@ from app.models.submission import Submission
 from app.models.template import IngestionTemplate, TemplateColumn
 from app.models.governance import ActionItem, GovDocument, Meeting, WorkingGroup
 from app.models.user import User
+from app.models.webhook import WebhookDelivery
 
 # Modules whose tables aren't re-exported by name still register on import.
 import app.models.pipeline  # noqa: E402,F401
@@ -38,4 +39,5 @@ __all__ = [
     "IngestionTemplate",
     "TemplateColumn",
     "User",
+    "WebhookDelivery",
 ]

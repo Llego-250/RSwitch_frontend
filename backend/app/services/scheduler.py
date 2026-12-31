@@ -14,6 +14,7 @@ from typing import Optional
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.db import engine
 from app.models.enums import IntegrationSource, IntegrationStatus
 from app.models.integration import Integration
@@ -112,13 +113,21 @@ def run_intelligence_jobs() -> None:
     from app.services import anomaly, compliance_jobs, governance_jobs, notifications, pipeline_jobs
 
     with Session(engine) as session:
-        anomaly.detect(session)
-        anomaly.auto_escalate(session)
+        if settings.rdip_enable_extended_modules:
+            anomaly.detect(session)
+            anomaly.auto_escalate(session)
+            governance_jobs.run(session)
         compliance_jobs.run(session)
-        governance_jobs.run(session)
         pipeline_jobs.run(session)
         notifications.generate(session)
         run_due_schedules(session)
+
+
+def deliver_webhooks() -> None:
+    from app.services import webhooks
+
+    with Session(engine) as session:
+        webhooks.deliver_due(session)
 
 
 def run_nightly_risk() -> None:
@@ -141,6 +150,7 @@ def start_scheduler() -> BackgroundScheduler:
     scheduler.add_job(run_pipeline_schedules, "interval", minutes=1, id="pipeline-schedules")
     scheduler.add_job(run_intelligence_jobs, "interval", minutes=15, id="intelligence", next_run_time=datetime.now())
     scheduler.add_job(run_nightly_risk, "cron", minute=5, id="risk-nightly", coalesce=True)
+    scheduler.add_job(deliver_webhooks, "interval", seconds=15, id="webhooks", coalesce=True)
     scheduler.start()
     # §17.3 / §17.6.3: pipeline jobs run on a background queue, not in requests.
     pipeline_runner.start_worker()

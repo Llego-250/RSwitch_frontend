@@ -22,7 +22,7 @@ export type RDIPTokenType = typeof RDIPTokens;
 
 fs.writeFileSync(path.join(distDir, 'tokens.ts'), tsContent, 'utf8');
 
-// Generate JSON tokens for Mobile (React Native)
+// Generate JSON tokens
 fs.writeFileSync(path.join(distDir, 'tokens.json'), JSON.stringify(tokensData, null, 2), 'utf8');
 
-console.log('✅ Design Tokens successfully compiled to dist/tokens.ts (Web) and dist/tokens.json (Mobile)');
+console.log('✅ Design Tokens successfully compiled to dist/tokens.ts and dist/tokens.json');

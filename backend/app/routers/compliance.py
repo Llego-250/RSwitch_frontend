@@ -100,15 +100,18 @@ def meta(session: Session = Depends(get_session), _: User = Depends(view)):
 @router.get("/options")
 def options(participant_id: Optional[int] = None, session: Session = Depends(get_session), _: User = Depends(view)):
     """What a register entry can point at: expected-schema templates (the
-    participant's own first) and required document types."""
+    participant's own first) and the document types it must provide."""
     templates = session.exec(select(IngestionTemplate).order_by(IngestionTemplate.name, IngestionTemplate.version)).all()
     if participant_id is not None:
         templates = [t for t in templates if t.participant_id == participant_id] or list(templates)
+    participant = session.get(Participant, participant_id) if participant_id is not None else None
+    doc_types = session.exec(select(RequiredDocumentType).order_by(RequiredDocumentType.name)).all()
     return {
         "templates": [{"id": t.id, "participant_id": t.participant_id, "name": t.name, "version": t.version,
                        "label": f"{t.name} v{t.version}"} for t in templates],
-        "doc_types": [{"id": d.id, "name": d.name, "renewal_months": d.renewal_months}
-                      for d in session.exec(select(RequiredDocumentType).order_by(RequiredDocumentType.name)).all()],
+        "doc_types": [{"id": d.id, "name": d.name, "renewal_months": d.renewal_months,
+                       "institution_types": d.institution_types, "is_critical": d.is_critical}
+                      for d in doc_types if participant is None or d.applies_to(participant.type)],
     }
 
 
@@ -147,7 +150,7 @@ def list_requirements(
     elif not include_inactive:
         query = query.where(ComplianceRequirement.active == True)  # noqa: E712
     lk = svc.Lookups(session)
-    rows = [svc.requirement_out(session, r, lk) for r in session.exec(query).all()]
+    rows = svc.requirement_rows(session, session.exec(query).all(), lk)
     if status:
         rows = [r for r in rows if r["submission_status"] == status]
     if q:
@@ -168,13 +171,17 @@ class RequirementIn(BaseModel):
     description: Optional[str] = None
 
 
-def _check_target(session: Session, kind: str, template_id: Optional[int], doc_type_id: Optional[int]) -> list[dict]:
+def _check_target(session: Session, participant: Optional[Participant], kind: str, template_id: Optional[int],
+                  doc_type_id: Optional[int]) -> list[dict]:
     if kind == svc.DATA_RETURN:
         if not template_id or session.get(IngestionTemplate, template_id) is None:
             return [problem("template_id", "required", "Choose the expected schema files are validated against.")]
     elif kind == svc.DOCUMENT:
-        if not doc_type_id or session.get(RequiredDocumentType, doc_type_id) is None:
+        doc_type = session.get(RequiredDocumentType, doc_type_id) if doc_type_id else None
+        if doc_type is None:
             return [problem("doc_type_id", "required", "Choose the required document type.")]
+        if participant and not doc_type.applies_to(participant.type):
+            return [problem("doc_type_id", "applicability", f"{doc_type.name} is not required from a {participant.type}.")]
     return []
 
 
@@ -192,11 +199,11 @@ def create_requirement(body: RequirementIn, request: Request, session: Session =
         problems.append(problem("requirement_name", "required", "Name the requirement."))
     reference = (body.regulatory_reference or "").strip()
     if not reference:
-        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. BNR Directive 07/2024."))
+        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. Law 061/2021."))
     if body.kind not in svc.KINDS:
         problems.append(problem("kind", "allowed_values", "Choose Data Return or Document."))
     else:
-        problems += _check_target(session, body.kind, body.template_id, body.doc_type_id)
+        problems += _check_target(session, participant, body.kind, body.template_id, body.doc_type_id)
     if body.frequency not in svc.FREQUENCIES:
         problems.append(problem("frequency", "allowed_values", "Choose Monthly, Quarterly, Annual or Ad hoc."))
     due = _date(body.due_date, "due_date")
@@ -247,12 +254,12 @@ def update_requirement(requirement_id: int, body: RequirementIn, request: Reques
         if not (data["requirement_name"] or "").strip():
             problems.append(problem("requirement_name", "required", "Name the requirement."))
     if "regulatory_reference" in data and not (data["regulatory_reference"] or "").strip():
-        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. BNR Directive 07/2024."))
+        problems.append(problem("regulatory_reference", "required", "Give the regulatory reference, e.g. Law 061/2021."))
     if "frequency" in data and data["frequency"] not in svc.FREQUENCIES:
         problems.append(problem("frequency", "allowed_values", "Choose Monthly, Quarterly, Annual or Ad hoc."))
     if "template_id" in data or "doc_type_id" in data:
-        problems += _check_target(session, requirement.kind, data.get("template_id", requirement.template_id),
-                                  data.get("doc_type_id", requirement.doc_type_id))
+        problems += _check_target(session, session.get(Participant, requirement.participant_id), requirement.kind,
+                                  data.get("template_id", requirement.template_id), data.get("doc_type_id", requirement.doc_type_id))
     due = None
     if "due_date" in data:
         due = _date(data["due_date"], "due_date")
@@ -387,7 +394,7 @@ def review_document(document_id: int, body: ReviewIn, request: Request, session:
     if document is None:
         raise HTTPException(status_code=404, detail="The requested record could not be found.")
     if not document.review_status:
-        raise validation_error([problem("decision", "status", "This document was filed outside the Compliance Register and has no review.")])
+        raise validation_error([problem("decision", "status", "This document was filed without a review.")])
     cycle = svc.review(session, document, body.decision, user, notes=body.notes, rejection_reason=body.rejection_reason)
     audit.record(session, "DOCUMENT_REVIEW", f"DOC-{document.id} → {body.decision}", user, request,
                  status="WARNING" if body.decision == svc.REJECTED else "SUCCESS")
@@ -483,6 +490,12 @@ def documents(participant_id: Optional[int] = None, session: Session = Depends(g
     """Required documents per participant with expiry status and the
     register entry that tracks each."""
     return svc.document_rows(session, participant_id)
+
+
+@router.get("/expiring-summary")
+def expiring_summary(session: Session = Depends(get_session), _: User = Depends(feed)):
+    """Expired, expiring and missing documents, for the n8n digest."""
+    return svc.expiring_summary(session)
 
 
 # ---- incidents (REQ-COMP-006/007/010/011, §6.2, §19.3) -----------------------
