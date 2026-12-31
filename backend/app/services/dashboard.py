@@ -23,11 +23,13 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.models.admin import AuditEvent
 from app.models.alert import AnomalyAlert
 from app.models.enums import (
     REGIONS,
     UNRESOLVED_INCIDENT_STATUSES,
+    DocumentStatus,
     InstitutionType,
     IntegrationStatus,
     IssueSeverity,
@@ -44,10 +46,10 @@ from app.models.user import User
 
 ROLE_WIDGETS: dict[UserRole, list[str]] = {
     # §15.1
-    UserRole.compliance: ["overdue_submissions", "upcoming_deadlines", "open_incidents", "compliance_rate",
-                          "overdue_action_items", "recent_activity"],
+    UserRole.compliance: ["document_health", "pending_reviews", "overdue_submissions", "upcoming_deadlines", "open_incidents",
+                          "compliance_rate", "overdue_action_items", "recent_activity"],
     # §15.2
-    UserRole.management: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
+    UserRole.management: ["document_health", "pending_reviews", "integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
                         "compliance_overview"],
     # §15.3
     UserRole.technical: ["active_pipelines", "failed_integrations", "data_freshness", "system_health",
@@ -55,6 +57,11 @@ ROLE_WIDGETS: dict[UserRole, list[str]] = {
 }
 # DASH-003/004/005/008 — shown to every role.
 COMMON_SECTIONS = ["attention_queue", "integration_health", "upcoming_deadlines", "recent_activity"]
+
+# Need a module that Option 1 switches off.
+DEFERRED_WIDGETS = {"ai_alerts", "inclusion_snapshot", "active_pipelines", "pending_mappings", "recent_pipeline_runs"}
+# Widgets that stay in Option 1 although their usual page doesn't.
+OPTION_1_LINKS = {"overdue_action_items": "/compliance?tab=incidents", "system_health": ""}
 
 RISK_CATEGORIES = ("Low", "Medium", "High", "Insufficient data")
 SEVERITY_RANK = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
@@ -90,6 +97,10 @@ PARTICIPANT_SCOPE = Choice("filtered", (FILTERED, ALL))
 OWNER_SCOPE = Choice("all", (EVERYONE, MINE))
 
 WIDGETS: dict[str, Widget] = {
+    "document_health": Widget("Document Health", "Required documents that are expired, missing or about to expire",
+                              "/compliance?tab=documents", None, PARTICIPANT_SCOPE),
+    "pending_reviews": Widget("Pending Reviews", "Uploaded files waiting for a Compliance decision", "/compliance?tab=review", None,
+                              PARTICIPANT_SCOPE),
     "overdue_submissions": Widget("Overdue Submissions", "Count of compliance submissions past due date",
                                   "/compliance?tab=calendar", _days(30, 90, 365, 0, default=0, all_label="Any due date"),
                                   PARTICIPANT_SCOPE),
@@ -306,6 +317,27 @@ def _within(pid: Optional[int], scope: Optional[set[int]]) -> bool:
 
 # ---- §15.1 compliance widgets ------------------------------------------------------------
 
+def document_health(ctx: Ctx) -> dict:
+    from app.services import compliance
+
+    scope = ctx.scope("document_health")
+    rows = [r for r in compliance.document_rows(ctx.session) if _within(r["participant_id"], scope)]
+    days_left = [(r["expiry_date"] - ctx.today).days for r in rows if r["expiry_date"]]
+    return {"expired": sum(1 for d in days_left if d < 0),
+            "missing": sum(1 for r in rows if r["expiry_status"] == DocumentStatus.missing.value),
+            **{f"expiring_{limit}": sum(1 for d in days_left if 0 <= d <= limit) for limit in (30, 60)}}
+
+
+def pending_reviews(ctx: Ctx) -> dict:
+    from app.services import compliance
+
+    scope = ctx.scope("pending_reviews")
+    files = [f for f in compliance.awaiting_review(ctx.session) if _within(f.participant_id, scope)]
+    oldest = min((f.uploaded_at for f in files), default=None)
+    return {"count": len(files), "own_uploads": sum(1 for f in files if compliance.cannot_review_own(ctx.session, f, ctx.user)),
+            "oldest_days": max(0, (datetime.utcnow() - oldest).days) if oldest else None}
+
+
 def overdue_submissions(ctx: Ctx) -> dict:
     from app.services import compliance
 
@@ -389,8 +421,9 @@ def overdue_action_items(ctx: Ctx) -> dict:
     def due_ok(d: date) -> bool:
         return (start is None or d >= start) and (end is None or d <= end)
 
-    gov = [i for i in ctx.session.exec(select(ActionItem).where(ActionItem.status != "Completed")).all()
-           if effective_status(i, ctx.today) == "Overdue" and due_ok(i.due_date)
+    open_items = (ctx.session.exec(select(ActionItem).where(ActionItem.status != "Completed")).all()
+                  if settings.rdip_enable_extended_modules else [])
+    gov = [i for i in open_items if effective_status(i, ctx.today) == "Overdue" and due_ok(i.due_date)
            and (not mine or i.owner_user_id == ctx.user.id)
            and (scope is None or i.owner_participant_id in scope)]
     actions = overdue_remediation(ctx.session, ctx.today)
@@ -681,7 +714,9 @@ def attention_queue(ctx: Ctx) -> dict:
         add(f"incident:{inc.id}:{inc.status.value}", "Incident", inc.severity.value,
             f"{incident_ref(inc)} {inc.status.value}: {inc.description[:90]}", f"Owner: {inc.assignee or '—'}",
             inc.participant_id, inc.created_at, "/compliance?tab=incidents")
-    for a in ctx.session.exec(select(AnomalyAlert).where(AnomalyAlert.status.in_((anomaly.GENERATED, anomaly.ESCALATED)))).all():
+    alerts = (ctx.session.exec(select(AnomalyAlert).where(AnomalyAlert.status.in_((anomaly.GENERATED, anomaly.ESCALATED)))).all()
+              if settings.rdip_enable_extended_modules else [])
+    for a in alerts:
         add(f"alert:{a.id}:{a.status}", "AI alert", a.severity.title(),
             f"ALT-{a.id} {a.status}: {a.indicator}", f"{a.observed_value} vs baseline {a.baseline_value}",
             a.participant_id, a.created_at, f"/ai?alert={a.id}")
@@ -693,6 +728,8 @@ def attention_queue(ctx: Ctx) -> dict:
 
 
 BUILDERS = {
+    "document_health": document_health,
+    "pending_reviews": pending_reviews,
     "overdue_submissions": overdue_submissions,
     "upcoming_deadlines": upcoming_deadlines,
     "open_incidents": open_incidents,
@@ -719,8 +756,14 @@ def role_of(user: User) -> UserRole:
     return user.role if user.role in ROLE_WIDGETS else UserRole.technical
 
 
+def role_widgets(role: UserRole) -> list[str]:
+    keys = ROLE_WIDGETS[role]
+    return keys if settings.rdip_enable_extended_modules else [k for k in keys if k not in DEFERRED_WIDGETS]
+
+
 def widget_meta(key: str, ctx: Ctx) -> dict:
     w = WIDGETS[key]
+    link = w.link if settings.rdip_enable_extended_modules else OPTION_1_LINKS.get(key, w.link)
 
     def opt(name):
         choice: Optional[Choice] = getattr(w, name)
@@ -732,7 +775,7 @@ def widget_meta(key: str, ctx: Ctx) -> dict:
     period = opt("period")
     if period and (ctx.filters.get("date_from") or ctx.filters.get("date_to")):
         period["overridden"] = True  # the dashboard date range wins
-    return {"key": key, "title": w.title, "description": w.description, "link": w.link, "note": w.note,
+    return {"key": key, "title": w.title, "description": w.description, "link": link, "note": w.note,
             "period": period, "scope": opt("scope")}
 
 
@@ -741,7 +784,7 @@ def build(session: Session, user: User, filters: dict, options: dict, only: Opti
     already have, each with its data (or just one widget with `only`)."""
     role = role_of(user)
     ctx = Ctx(session, user, filters, options)
-    widgets = ROLE_WIDGETS[role]
+    widgets = role_widgets(role)
     sections = [k for k in COMMON_SECTIONS if k not in widgets]
     keys = [only] if only else widgets + sections
     data = {k: {**widget_meta(k, ctx), "data": BUILDERS[k](ctx)} for k in keys}

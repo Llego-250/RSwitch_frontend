@@ -83,7 +83,7 @@ def widget(
     """One widget of the user's dashboard with its own period/scope
     (DASH-010) — a widget outside the user's dashboard is not found."""
     role = svc.role_of(user)
-    if key not in svc.ROLE_WIDGETS[role] and key not in svc.COMMON_SECTIONS:
+    if key not in svc.role_widgets(role) and key not in svc.COMMON_SECTIONS:
         raise HTTPException(status_code=404, detail="The requested record could not be found.")
     settings = json.dumps({key: {k: v for k, v in (("period", period), ("scope", scope)) if v is not None}})
     filters, opts = _inputs(session, participant_id, institution_type, region, status, date_from, date_to, risk, settings)

@@ -24,9 +24,9 @@ from app.models.participant import Participant  # noqa: E402
 from app.services import audit, reporting, risk  # noqa: E402
 
 SECTION_15 = {
-    COMPLIANCE: ["overdue_submissions", "upcoming_deadlines", "open_incidents", "compliance_rate", "overdue_action_items",
-                 "recent_activity"],
-    MANAGEMENT: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
+    COMPLIANCE: ["document_health", "pending_reviews", "overdue_submissions", "upcoming_deadlines", "open_incidents",
+                 "compliance_rate", "overdue_action_items", "recent_activity"],
+    MANAGEMENT: ["document_health", "pending_reviews", "integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
                "compliance_overview"],
     TECHNICAL: ["active_pipelines", "failed_integrations", "data_freshness", "system_health", "pending_mappings",
                 "recent_pipeline_runs"],
@@ -78,6 +78,51 @@ def test_compliance_widgets_match_the_compliance_service():
     assert (items["governance"], items["incident_remediation"]) == (summary["overdue_action_items"]["governance"],
                                                                   summary["overdue_action_items"]["incident_remediation"])
     assert len(d["recent_activity"]["data"]["items"]) <= 10 and d["recent_activity"]["data"]["source"] == "compliance"
+
+
+def test_document_health_counts_match_the_documents_page():
+    from app.services import compliance
+
+    counts = data(COMPLIANCE, "document_health")
+    with Session(engine) as s:
+        rows, today = compliance.document_rows(s), compliance.today_for(s)
+    on_file = [(r["expiry_date"] - today).days for r in rows if r["expiry_date"]]
+    assert counts == {
+        "expired": sum(d < 0 for d in on_file), "missing": sum(r["expiry_status"] == "Missing" for r in rows),
+        "expiring_30": sum(0 <= d <= 30 for d in on_file), "expiring_60": sum(0 <= d <= 60 for d in on_file)}
+    assert counts["expiring_60"] >= counts["expiring_30"]
+
+
+def test_document_health_follows_the_institution_filter():
+    institution = make_participant()
+    counts = data(COMPLIANCE, "document_health", participant_id=institution["id"])
+    assert counts["missing"] > 0 and counts["expired"] == counts["expiring_60"] == 0
+
+
+def test_pending_reviews_matches_the_queue_and_marks_own_uploads():
+    from tests.test_compliance_controls import send
+
+    institution = make_participant()
+    assert send(institution["id"]).status_code == 201
+    mine = data(COMPLIANCE, "pending_reviews", participant_id=institution["id"])
+    other = data("compliance.lead@rswitch.rw", "pending_reviews", participant_id=institution["id"])
+    assert (mine["count"], mine["own_uploads"]) == (1, 1)
+    assert (other["count"], other["own_uploads"]) == (1, 0)
+    queue = c().get("/compliance/review-queue", headers=h(COMPLIANCE)).json()["awaiting_review"]
+    assert data(COMPLIANCE, "pending_reviews")["count"] == len(queue)
+
+
+def test_option_1_dashboard_leaves_out_deferred_modules(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "rdip_enable_extended_modules", False)
+    deferred = {"ai_alerts", "inclusion_snapshot", "active_pipelines", "pending_mappings", "recent_pipeline_runs"}
+    for email in SECTION_15:
+        assert not deferred & set(dash(email)["data"]), email
+    actions = dash(COMPLIANCE)["data"]["overdue_action_items"]
+    assert actions["link"] == "/compliance?tab=incidents" and actions["data"]["governance"] == 0
+    assert "AI alert" not in dash(COMPLIANCE)["data"]["attention_queue"]["data"]["by_kind"]
+    assert c().get("/dashboard/widgets/ai_alerts", headers=h(MANAGEMENT)).status_code == 404
 
 
 def test_management_widgets():
