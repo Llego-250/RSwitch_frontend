@@ -1,5 +1,8 @@
 """Production start-up rules, readiness and secrets at rest."""
 
+import socket
+import time
+
 import pyotp
 import pytest
 from pydantic import ValidationError
@@ -7,9 +10,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from tests.pipeline_support import client
 
-from app import main, seed_demo
+from app import main, seed_demo, storage
 from app.config import Settings, settings
-from app.core import crypto
+from app.core import crypto, ratelimit
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db import _reencrypt_legacy_secrets, engine
 from app.models.user import User
@@ -58,6 +61,30 @@ def test_production_refuses_sample_or_shared_secrets(overrides):
     assert production().is_production
     with pytest.raises(ValidationError):
         production(**overrides)
+
+
+def test_environment_is_production_unless_development_is_chosen(monkeypatch):
+    monkeypatch.delenv("APP_ENV", raising=False)
+    without_env = {k: v for k, v in PRODUCTION.items() if k != "app_env"}
+    assert Settings(_env_file=None, **without_env).is_production
+    assert production(app_env=" Production ").is_production
+    assert not production(app_env="development").is_production
+    with pytest.raises(ValidationError):
+        production(app_env="prod")
+
+
+def test_readiness_counts_towards_the_rate_limit():
+    assert "/health/ready" not in ratelimit.EXEMPT_PATHS
+
+
+def test_storage_check_gives_up_quickly(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        endpoint = f"127.0.0.1:{silent.getsockname()[1]}"
+        monkeypatch.setattr(storage, "_probe", storage.minio_client(endpoint, timeout=0.3, retries=False))
+        started = time.perf_counter()
+        with pytest.raises(Exception):
+            storage.check_storage()
+        assert time.perf_counter() - started < 3
 
 
 def test_production_needs_a_password_for_the_first_administrator(monkeypatch, empty_database):

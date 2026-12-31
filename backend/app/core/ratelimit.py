@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.config import settings
 
 WINDOW_SECONDS = 60
-EXEMPT_PATHS = {"/health", "/health/ready"}
+EXEMPT_PATHS = {"/health"}
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):

@@ -11,6 +11,7 @@ if "DATABASE_URL" not in os.environ:
     os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/rdip.db"
     os.environ.setdefault("STORAGE_BACKEND", "local")
     os.environ.setdefault("LOCAL_STORAGE_DIR", f"{_tmp}/storage")
+os.environ.setdefault("APP_ENV", "development")
 os.environ.setdefault("JWT_SECRET", "test-only-secret-not-for-production-0123456789")
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 os.environ.setdefault("RDIP_ENABLE_EXTENDED_MODULES", "true")

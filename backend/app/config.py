@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import field_validator, model_validator
@@ -10,8 +11,8 @@ PLACEHOLDER_MARKERS = ("change-me", "changeme", "replace-with")
 
 
 class Settings(BaseSettings):
-    # development | production; production refuses sample credentials and demo data.
-    app_env: str = "development"
+    # Production unless development is chosen: refuses sample credentials and demo data.
+    app_env: Literal["development", "production"] = "production"
     # Creates the first administrator when the database has no user.
     bootstrap_admin_email: str = "admin@rswitch.rw"
     bootstrap_admin_password: str = ""
@@ -67,6 +68,11 @@ class Settings(BaseSettings):
 
     # Demo seed only: fictional institution names instead of real ones.
     demo_anonymize: bool = True
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _normalise_environment(cls, value: str) -> str:
+        return value.strip().lower()
 
     @field_validator("jwt_secret", "encryption_key")
     @classmethod

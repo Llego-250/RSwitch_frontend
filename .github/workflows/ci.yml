@@ -27,6 +27,7 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: postgresql://rdip:rdip@localhost:5432/rdip_test
+      APP_ENV: development
       STORAGE_BACKEND: local
       LOCAL_STORAGE_DIR: ${{ runner.temp }}/rdip-storage
       RATE_LIMIT_ENABLED: "false"
