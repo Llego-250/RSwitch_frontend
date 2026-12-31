@@ -259,6 +259,7 @@ export interface ComplianceDoc {
 export interface DocumentRow extends ParticipantRef {
   doc_type_id: number;
   doc_type: string;
+  is_critical: boolean;
   renewal_months: number | null;
   expiry_status: DocumentStatus;
   expiry_date: string | null;

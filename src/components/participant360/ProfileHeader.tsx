@@ -1,17 +1,34 @@
 // REQ-P360-002: institution name, type, registration date, assigned contact
 // and current overall status (the registered §10.1 status plus what needs
 // attention, each with its reason).
+import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Mail } from "lucide-react";
 import { SectionCard } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { fmtDay } from "@/lib/compliance";
-import type { ParticipantProfile } from "@/lib/participant360";
-import { Field, RiskBadge } from "./ui";
+import { STANDING_STYLE, complianceStanding, type ParticipantProfile } from "@/lib/participant360";
+import { ExportAuditPackButton } from "./ExportAuditPackButton";
+import { Field, Pill, RiskBadge } from "./ui";
 
 const STATUS_BADGE = { Active: "active", Inactive: "paused", Suspended: "failed" } as const;
 
+function LabelledBadge({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col items-start gap-1">
+      <span
+        aria-hidden
+        className="text-[10px] font-semibold uppercase tracking-wide text-[#526174] dark:text-slate-400"
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 export function ProfileHeader({ profile }: { profile: ParticipantProfile }) {
   const { overall, risk } = profile;
+  const standing = complianceStanding(profile.compliance);
   const attention = overall.health === "Attention needed";
   return (
     <SectionCard noPad>
@@ -25,17 +42,29 @@ export function ProfileHeader({ profile }: { profile: ParticipantProfile }) {
               {profile.name}
             </h1>
             <p className="text-xs text-[#526174] dark:text-slate-400 mt-0.5">
-              <span className="font-mono">{profile.code}</span> · ID {profile.id} ·{" "}
-              {profile.type || "Type not set"}
+              {profile.type || "Type not set"} · ID {profile.id}
               {profile.region ? ` · ${profile.region}` : ""}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={STATUS_BADGE[overall.status] ?? "draft"}>
-            {overall.status}
-          </StatusBadge>
-          <RiskBadge composite={risk?.composite} band={risk?.band} />
+        <div className="flex flex-wrap items-end gap-4">
+          <LabelledBadge label="FSP code">
+            <span className="font-mono text-sm font-bold text-[#172033] dark:text-white">
+              {profile.code}
+            </span>
+          </LabelledBadge>
+          <LabelledBadge label="Participation">
+            <StatusBadge status={STATUS_BADGE[overall.status] ?? "draft"}>
+              {overall.status}
+            </StatusBadge>
+          </LabelledBadge>
+          <LabelledBadge label="Compliance standing">
+            <Pill className={STANDING_STYLE[standing]}>{standing}</Pill>
+          </LabelledBadge>
+          <LabelledBadge label="Risk score">
+            <RiskBadge composite={risk?.composite} band={risk?.band} />
+          </LabelledBadge>
+          <ExportAuditPackButton participantId={profile.id} />
         </div>
       </div>
       <dl className="p-5 sm:p-6 grid grid-cols-2 md:grid-cols-4 gap-4">

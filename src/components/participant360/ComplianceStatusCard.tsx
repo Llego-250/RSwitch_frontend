@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { SectionCard } from "@/components/AppShell";
 import { STATUS_STYLE, dueText, fmtDay } from "@/lib/compliance";
 import type { ParticipantComplianceStatus } from "@/lib/participant360";
+import { DocumentMatrix } from "./DocumentMatrix";
 import { Empty, Pill } from "./ui";
 
 export function ComplianceStatusCard({ compliance }: { compliance: ParticipantComplianceStatus }) {
@@ -144,36 +145,9 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
 
         <div>
           <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] mb-1.5">
-            Required documents
+            Document matrix
           </h3>
-          {documents.length === 0 ? (
-            <Empty>No document type is required yet.</Empty>
-          ) : (
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {documents.map((d) => (
-                <li
-                  key={d.doc_type_id}
-                  className="p-2.5 rounded-xl border border-[#DCE3E8] dark:border-slate-700 text-xs flex items-center justify-between gap-2"
-                >
-                  <span className="min-w-0">
-                    <span className="font-semibold text-[#172033] dark:text-slate-100 block truncate">
-                      {d.doc_type}
-                    </span>
-                    <span className="text-[11px] text-[#7B8798]">
-                      {d.expiry_date
-                        ? `expires ${fmtDay(d.expiry_date)}`
-                        : d.document
-                          ? "no expiry"
-                          : "not on file"}
-                    </span>
-                  </span>
-                  <Pill className={STATUS_STYLE[d.expiry_status] ?? STATUS_STYLE.Pending}>
-                    {d.expiry_status}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
-          )}
+          <DocumentMatrix documents={documents} />
         </div>
       </div>
     </SectionCard>

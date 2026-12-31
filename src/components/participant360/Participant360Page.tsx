@@ -144,12 +144,6 @@ export function Participant360Page({
             ) : (
               <>
                 <ProfileHeader profile={profile.data} />
-                <RiskAssessmentCard risk={profile.data.risk} />
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                  <IntegrationsCard integrations={profile.data.integrations} />
-                  <TechnicalPerformanceCard perf={profile.data.technical_performance} />
-                </div>
-                <OutstandingActionsCard actions={profile.data.outstanding_actions} />
                 <ComplianceStatusCard compliance={profile.data.compliance} />
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                   <IncidentsCard incidents={profile.data.incidents} />
@@ -158,7 +152,13 @@ export function Participant360Page({
                     canWrite={hasCap(role, "participant360.notes")}
                   />
                 </div>
+                <OutstandingActionsCard actions={profile.data.outstanding_actions} />
                 <SubmissionHistoryCard profile={profile.data} />
+                <RiskAssessmentCard risk={profile.data.risk} />
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                  <IntegrationsCard integrations={profile.data.integrations} />
+                  <TechnicalPerformanceCard perf={profile.data.technical_performance} />
+                </div>
                 <p className="text-[11px] text-[#7B8798]">{profile.data.scope_notice}</p>
               </>
             )}
