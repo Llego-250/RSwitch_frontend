@@ -419,6 +419,32 @@ def test_overdue_escalates_to_senior_compliance():
     assert emailed(contact, f"participant_overdue:{key}:1") == 1
 
 
+def test_escalation_waits_for_the_configured_number_of_days():
+    participant = make_participant()
+    template = make_template(participant["id"])
+    make_source(participant["id"], template["id"])
+    req = create_requirement(participant["id"], template_id=template["id"], due=today() + timedelta(days=3)).json()
+    due = today() - timedelta(days=2)
+    key = f"submission_overdue_escalation:{req['cycles'][0]['id']}:{due.isoformat()}"
+    set_days = lambda days: c().put("/settings/compliance", headers=h(TECHNICAL), json={"escalate_after_days": days})  # noqa: E731
+    try:
+        assert set_days(5).status_code == 200
+        with Session(engine) as s:
+            cycle = s.get(ComplianceCycle, req["cycles"][0]["id"])
+            cycle.due_date = due
+            s.add(cycle)
+            s.commit()
+            compliance_jobs.run(s, today())
+        assert notified(COMPLIANCE_LEAD, key) == 0
+        assert set_days(2).status_code == 200
+        with Session(engine) as s:
+            compliance_jobs.run(s, today())
+        assert notified(COMPLIANCE_LEAD, key) == 1
+        assert [set_days(bad).status_code for bad in (0, 91, 1.5, "3")] == [422] * 4
+    finally:
+        assert set_days(1).status_code == 200
+
+
 # ---- incidents (§6.2, §9.4, REQ-COMP-006/007/010/011) ------------------------------
 
 def test_incident_workflow_and_permissions():

@@ -97,7 +97,8 @@ DEFAULTS: dict[str, dict] = {
         ],
     },
     # maker_checker: whoever uploads a file can't review it.
-    "compliance": {"expiring_soon_days": 60, "maker_checker": True},
+    # escalate_after_days: days overdue before senior Compliance is told.
+    "compliance": {"expiring_soon_days": 60, "maker_checker": True, "escalate_after_days": 1},
     # internal_only: email goes to RDIP users only, never to institutions.
     "email_policy": {"internal_only": False},
     # block refuses the upload; flag warns the reviewer.
