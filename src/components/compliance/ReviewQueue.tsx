@@ -484,7 +484,7 @@ function DecisionDialog({
           >
             <textarea
               required
-              aria-label="Rejection reason"
+              aria-label="Rejection reason (required)"
               aria-describedby="reason-feedback"
               aria-invalid={!!errors.rejection_reason}
               rows={4}
