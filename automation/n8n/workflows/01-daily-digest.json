@@ -1,0 +1,175 @@
+{
+  "id": "rdipDailyDigest0",
+  "name": "RDIP 01 Daily digest and escalation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rdipDailyDigest0-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Weekdays at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rdipDailyDigest0-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Get document summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/compliance/expiring-summary",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.RDIP_COMPLIANCE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "rdipDailyDigest0-2",
+      "position": [
+        440,
+        0
+      ],
+      "name": "Get calendar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/compliance/calendar?days=7",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.RDIP_COMPLIANCE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "rdipDailyDigest0-3",
+      "position": [
+        660,
+        0
+      ],
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst summary = $(\"Get document summary\").first().json;\nconst { overdue } = $(\"Get calendar\").first().json;\nif (!summary.items.length && !overdue.length) return [];\n\nconst section = (title, rows) =>\n  rows.length ? `<h3>${title} (${rows.length})</h3>${list(rows)}` : \"\";\nconst documents = (status, detail) =>\n  summary.items\n    .filter((item) => item.status === status)\n    .map((item) => {\n      const critical = item.critical ? \" (critical)\" : \"\";\n      return escapeHtml(\n        `${item.participant_name}: ${item.document_type}${critical}${detail(item)}`,\n      );\n    });\nconst urgent = summary.critical_expired > 0 || overdue.length > 0;\n\nreturn email(\n  urgent ? [$env.COMPLIANCE_TEAM_EMAIL, $env.COMPLIANCE_LEAD_EMAIL] : $env.COMPLIANCE_TEAM_EMAIL,\n  `RDIP daily digest: ${summary.expired} expired, ${summary.expiring_soon} expiring, ${summary.missing} missing, ${overdue.length} overdue`,\n  section(\n    \"Overdue\",\n    overdue.map((d) =>\n      escapeHtml(\n        `${d.participant_name}: ${d.requirement_name}, ${Math.abs(d.days_until_due)} days overdue`,\n      ),\n    ),\n  ) +\n    section(\n      \"Expired documents\",\n      documents(\"Expired\", (d) => `, since ${d.expiry_date}`),\n    ) +\n    section(\n      \"Expiring soon\",\n      documents(\"Expiring Soon\", (d) => `, ${d.days_left} days left`),\n    ) +\n    section(\n      \"Missing documents\",\n      documents(\"Missing\", () => \"\"),\n    ) +\n    link(\"/compliance\", \"Open Compliance in RDIP\"),\n);\n"
+      }
+    },
+    {
+      "id": "rdipDailyDigest0-4",
+      "position": [
+        880,
+        0
+      ],
+      "name": "Send digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_FROM }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "rdipSmtp00000000",
+          "name": "RDIP SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekdays at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Get document summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get document summary": {
+      "main": [
+        [
+          {
+            "node": "Get calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get calendar": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Kigali",
+    "errorWorkflow": "rdipErrorAlert00"
+  }
+}

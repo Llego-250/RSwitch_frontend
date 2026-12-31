@@ -1,0 +1,249 @@
+{
+  "id": "rdipWatchdog0000",
+  "name": "RDIP 06 Health and audit watchdog",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rdipWatchdog0000-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Check readiness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/health/ready",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "rdipWatchdog0000-2",
+      "position": [
+        440,
+        0
+      ],
+      "name": "Compare health",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst { statusCode, body } = $input.first().json;\nconst state = $getWorkflowStaticData(\"global\");\nif (statusCode === 200) {\n  const wasDown = state.down;\n  state.failures = 0;\n  state.down = false;\n  return wasDown\n    ? email(\n        $env.TECHNICAL_TEAM_EMAIL,\n        \"RDIP is available again\",\n        \"<p>The database and file storage answer.</p>\",\n      )\n    : [];\n}\n\nstate.failures = (state.failures ?? 0) + 1;\nif (state.failures < 2 || state.down) return [];\nstate.down = true;\nconst failed = Object.entries(body?.checks ?? { API: \"failed\" })\n  .filter(([, result]) => result !== \"ok\")\n  .map(([name]) => name);\nreturn email(\n  $env.TECHNICAL_TEAM_EMAIL,\n  `RDIP is unavailable: ${failed.join(\", \") || \"API\"}`,\n  \"<p>Two checks in a row failed. See the API log on the server.</p>\",\n);\n"
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-3",
+      "position": [
+        660,
+        0
+      ],
+      "name": "Daily at 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-4",
+      "position": [
+        880,
+        0
+      ],
+      "name": "Read anchor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nreturn [{ json: { anchor: $getWorkflowStaticData(\"global\").anchor ?? \"\" } }];\n"
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-5",
+      "position": [
+        1100,
+        0
+      ],
+      "name": "Verify audit log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/audit-log/verify?anchor={{ $json.anchor }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.RDIP_AUDIT_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-6",
+      "position": [
+        1320,
+        0
+      ],
+      "name": "Check audit result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst result = $input.first().json;\nconst state = $getWorkflowStaticData(\"global\");\nif (result.valid) {\n  state.anchor = result.head_hash;\n  return email(\n    $env.TECHNICAL_TEAM_EMAIL,\n    `RDIP audit log intact: ${result.events_checked} events`,\n    `<p>Keep this message. It proves the state of the log today.</p><p>Head hash: <code>${escapeHtml(result.head_hash)}</code></p>`,\n  );\n}\nreturn email(\n  [$env.TECHNICAL_TEAM_EMAIL, $env.COMPLIANCE_LEAD_EMAIL],\n  \"ALERT: the RDIP audit log was changed\",\n  `<p>Reason: ${escapeHtml(result.reason)}. First affected event: ${escapeHtml(result.broken_event_id ?? \"unknown\")}.</p>` +\n    `<p>Last good head hash: <code>${escapeHtml(state.anchor ?? \"none\")}</code></p>` +\n    \"<p>Do not restart or repair anything before the log has been copied.</p>\",\n);\n"
+      }
+    },
+    {
+      "id": "rdipWatchdog0000-7",
+      "position": [
+        1540,
+        0
+      ],
+      "name": "Send alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_FROM }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "rdipSmtp00000000",
+          "name": "RDIP SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Check readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check readiness": {
+      "main": [
+        [
+          {
+            "node": "Compare health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare health": {
+      "main": [
+        [
+          {
+            "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 06:00": {
+      "main": [
+        [
+          {
+            "node": "Read anchor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read anchor": {
+      "main": [
+        [
+          {
+            "node": "Verify audit log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify audit log": {
+      "main": [
+        [
+          {
+            "node": "Check audit result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check audit result": {
+      "main": [
+        [
+          {
+            "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Kigali",
+    "errorWorkflow": "rdipErrorAlert00"
+  }
+}

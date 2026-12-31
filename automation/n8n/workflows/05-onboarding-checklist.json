@@ -1,0 +1,128 @@
+{
+  "id": "rdipOnboarding00",
+  "name": "RDIP 05 Onboarding checklist",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rdipOnboarding00-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "When called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "rdipOnboarding00-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Get document summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/compliance/expiring-summary",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.RDIP_COMPLIANCE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "rdipOnboarding00-2",
+      "position": [
+        440,
+        0
+      ],
+      "name": "Build checklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst { participant } = $(\"When called\").first().json.data;\nconst missing = $(\"Get document summary\")\n  .first()\n  .json.items.filter((item) => item.participant_id === participant.id && item.status === \"Missing\");\nconst rows = missing.map((item) =>\n  escapeHtml(item.document_type + (item.critical ? \" (critical)\" : \"\")),\n);\nreturn email(\n  $env.COMPLIANCE_TEAM_EMAIL,\n  `New institution: ${participant.name}`,\n  `<p>${escapeHtml(participant.name)} (${escapeHtml(participant.code)}) was added to RDIP.</p>` +\n    (rows.length\n      ? `<h3>Documents to collect</h3>${list(rows)}`\n      : \"<p>No required document is missing.</p>\") +\n    link(`/participant?id=${participant.id}`, \"Open the institution\"),\n);\n"
+      }
+    },
+    {
+      "id": "rdipOnboarding00-3",
+      "position": [
+        660,
+        0
+      ],
+      "name": "Send checklist",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_FROM }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "rdipSmtp00000000",
+          "name": "RDIP SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When called": {
+      "main": [
+        [
+          {
+            "node": "Get document summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get document summary": {
+      "main": [
+        [
+          {
+            "node": "Build checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build checklist": {
+      "main": [
+        [
+          {
+            "node": "Send checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Kigali",
+    "errorWorkflow": "rdipErrorAlert00"
+  }
+}

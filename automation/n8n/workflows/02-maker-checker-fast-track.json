@@ -1,0 +1,88 @@
+{
+  "id": "rdipFastTrack000",
+  "name": "RDIP 02 Maker-checker fast track",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rdipFastTrack000-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "When called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "rdipFastTrack000-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Build review request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst { participant, document } = $input.first().json.data;\nif (!document.critical) return [];\nreturn email(\n  $env.COMPLIANCE_TEAM_EMAIL,\n  `Review needed: ${document.type} for ${participant.name}`,\n  `<p>${escapeHtml(document.ref)} is a critical document and is waiting for a decision.</p>` +\n    `<p>It must be reviewed by someone other than ${escapeHtml(document.uploaded_by)}, who uploaded it.</p>` +\n    link(\"/compliance?tab=review\", \"Open the review queue\"),\n);\n"
+      }
+    },
+    {
+      "id": "rdipFastTrack000-2",
+      "position": [
+        440,
+        0
+      ],
+      "name": "Send review request",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_FROM }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "rdipSmtp00000000",
+          "name": "RDIP SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When called": {
+      "main": [
+        [
+          {
+            "node": "Build review request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build review request": {
+      "main": [
+        [
+          {
+            "node": "Send review request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Kigali",
+    "errorWorkflow": "rdipErrorAlert00"
+  }
+}
