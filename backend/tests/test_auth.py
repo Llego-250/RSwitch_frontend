@@ -644,9 +644,12 @@ def test_error_shapes():
     def boom():
         raise RuntimeError("secret internals: db password=hunter2")
 
-    if not any(getattr(route, "path", "") == "/__test_boom" for route in app.router.routes):
-        app.add_api_route("/__test_boom", boom)
-    r = client().get("/__test_boom")
+    routes = list(app.router.routes)
+    app.add_api_route("/__test_boom", boom)
+    try:
+        r = client().get("/__test_boom")
+    finally:
+        app.router.routes[:] = routes
     assert r.status_code == 500 and r.json() == {"detail": "Something went wrong on our end. The technical team has been notified."}
     assert "hunter2" not in r.text
 
