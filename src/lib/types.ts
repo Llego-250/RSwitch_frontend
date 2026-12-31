@@ -333,6 +333,9 @@ export interface SystemSettings {
   organization: OrganizationSettings;
   security: SecuritySettings;
   reminders: { days_before: number[]; action_item_days_before: number[] };
+  compliance: { expiring_soon_days: number; maker_checker: boolean; escalate_after_days: number };
+  email_policy: { internal_only: boolean };
+  upload_guard: Record<"national_id" | "payment_card" | "phone", "block" | "flag">;
   risk_weights: { integration: number; compliance: number; incidents: number; overdue: number };
   notifications: { events: Record<string, boolean> };
   anomaly: {
