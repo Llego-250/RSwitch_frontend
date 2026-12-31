@@ -92,7 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 deploy/create_env.py localhost
-      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - run: docker compose up --build --detach --wait --wait-timeout 600
       - run: deploy/smoke_test.sh
       - run: docker compose logs --tail 100
         if: failure()
