@@ -15,16 +15,21 @@ n8n starts with the stack, loads these workflows and publishes them. Times are K
 
 ## API keys
 
-The keys need a person, so create them after the first start. Sign in as a **Compliance** user, open
-`https://<host>/api/docs`, and call `POST /settings/api-keys` three times:
+After the first start, invite a **Compliance** user. The keys act with that user's access, and stop working if
+the user is deactivated. On the server, create them and pass them to n8n:
 
-| Setting in `.env` | Scope |
+```bash
+docker compose exec api python -m app.automation_keys <compliance user's email>
+```
+
+Put the three printed lines in `.env`, replacing the empty ones, then run `docker compose up -d n8n`.
+Running the command again replaces the keys.
+
+| Setting | Scope |
 |---|---|
 | `RDIP_COMPLIANCE_KEY` | `compliance:read` |
 | `RDIP_REPORTS_KEY` | `reports:generate` |
 | `RDIP_AUDIT_KEY` | `audit:verify` |
-
-Then run `docker compose up -d n8n`. A key stops working when its creator is deactivated.
 
 ## Changing a workflow
 
