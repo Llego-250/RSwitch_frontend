@@ -34,7 +34,7 @@ export function ProfileHeader({ profile }: { profile: ParticipantProfile }) {
     <SectionCard noPad>
       <div className="p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4 border-b border-[#DCE3E8] dark:border-slate-800">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-12 w-12 shrink-0 rounded-xl bg-[#168FA8] text-white font-bold text-lg flex items-center justify-center">
+          <div className="h-12 w-12 shrink-0 rounded-xl bg-[#0F6F83] text-white font-bold text-lg flex items-center justify-center">
             {(profile.short_name || profile.code).charAt(0)}
           </div>
           <div className="min-w-0">
@@ -77,7 +77,7 @@ export function ProfileHeader({ profile }: { profile: ParticipantProfile }) {
           {profile.assigned_contact.email && (
             <a
               href={`mailto:${profile.assigned_contact.email}`}
-              className="flex items-center gap-1 text-[11px] text-[#168FA8] hover:underline break-all"
+              className="flex items-center gap-1 text-[11px] text-[#0F6F83] dark:text-cyan-300 hover:underline break-all"
             >
               <Mail className="h-3 w-3 shrink-0" /> {profile.assigned_contact.email}
             </a>

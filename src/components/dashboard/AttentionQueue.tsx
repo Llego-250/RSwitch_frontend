@@ -51,7 +51,7 @@ export function AttentionQueue({
         ))}
       </div>
       {visible.length === 0 ? (
-        <p className="text-sm py-8 text-center text-[#7B8798]">
+        <p className="text-sm py-8 text-center text-[#5B6878] dark:text-slate-400">
           {data.items.length
             ? "Every item is dismissed for this session."
             : "Nothing needs attention right now."}
@@ -68,7 +68,9 @@ export function AttentionQueue({
                 <span className="text-[11px] font-semibold text-[#526174] dark:text-slate-300">
                   {item.kind}
                 </span>
-                <span className="ml-auto text-[11px] text-[#7B8798]">{timeAgo(item.since)}</span>
+                <span className="ml-auto text-[11px] text-[#5B6878] dark:text-slate-400">
+                  {timeAgo(item.since)}
+                </span>
               </div>
               <p className="text-xs font-semibold text-[#172033] dark:text-slate-100 leading-snug">
                 {item.title}
@@ -80,13 +82,13 @@ export function AttentionQueue({
                 <button
                   disabled={!canOpen(item.link)}
                   onClick={() => open(item.link)}
-                  className="text-xs font-semibold text-[#168FA8] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   Investigate <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => setDismissed([...dismissed, item.id])}
-                  className="text-xs text-[#7B8798] hover:text-[#172033] dark:hover:text-slate-100 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-[#5B6878] dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-100 inline-flex items-center gap-1 cursor-pointer"
                 >
                   <X className="h-3 w-3" />
                   Dismiss
@@ -96,7 +98,7 @@ export function AttentionQueue({
           ))}
         </ul>
       )}
-      <div className="flex items-center justify-between mt-3 text-[11px] text-[#7B8798]">
+      <div className="flex items-center justify-between mt-3 text-[11px] text-[#5B6878] dark:text-slate-400">
         <span>
           {visible.length > SHOWN
             ? `Top ${SHOWN} of ${visible.length} shown`
@@ -109,7 +111,7 @@ export function AttentionQueue({
             onClick={() =>
               setDismissed(dismissed.filter((id) => !data.items.some((i) => i.id === id)))
             }
-            className="font-semibold text-[#168FA8] hover:underline cursor-pointer"
+            className="font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
           >
             Restore {dismissedHere} dismissed
           </button>

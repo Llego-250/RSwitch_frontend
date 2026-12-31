@@ -353,7 +353,7 @@ export const COMMITTEE_COLORS: Record<CommitteeType, { dot: string; chip: string
     chip: "bg-[#EFEDFB] text-[#5B4BC4] border-[#6D5BD0]/30 dark:bg-indigo-950/50 dark:text-indigo-300",
   },
   "Steering Committee": {
-    dot: "bg-[#168FA8]",
+    dot: "bg-[#0F6F83]",
     chip: "bg-[#E7F5F8] text-[#0F6F83] border-[#168FA8]/30 dark:bg-cyan-950/50 dark:text-cyan-300",
   },
   "Technical Working Group": {
@@ -362,7 +362,7 @@ export const COMMITTEE_COLORS: Record<CommitteeType, { dot: string; chip: string
   },
   "Operational Working Group": {
     dot: "bg-[#16A979]",
-    chip: "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/50 dark:text-emerald-300",
+    chip: "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30 dark:bg-emerald-950/50 dark:text-emerald-300",
   },
 };
 

@@ -18,7 +18,7 @@ export function SubmissionHistoryCard({ profile }: { profile: ParticipantProfile
     <SectionCard
       title={
         <>
-          <FileText className="h-5 w-5 text-[#168FA8]" /> Data submission history
+          <FileText className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Data submission history
         </>
       }
       noPad
@@ -54,9 +54,14 @@ export function SubmissionHistoryCard({ profile }: { profile: ParticipantProfile
               <Empty>Loading…</Empty>
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Submission history"
+              className="overflow-x-auto max-h-[420px] overflow-y-auto"
+            >
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800 sticky top-0 text-[10px] uppercase tracking-wide text-[#7B8798]">
+                <thead className="bg-slate-50 dark:bg-slate-800 sticky top-0 text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-2 text-left font-semibold">Received</th>
                     <th className="px-3 py-2 text-left font-semibold">Ref</th>
@@ -75,7 +80,7 @@ export function SubmissionHistoryCard({ profile }: { profile: ParticipantProfile
                       <td className="px-3 py-2 font-mono font-semibold">SUB-{s.id}</td>
                       <td className="px-3 py-2">
                         <div className="text-[#172033] dark:text-slate-100">{s.period}</div>
-                        <div className="text-[11px] text-[#7B8798]">
+                        <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                           {s.source_name ?? "—"}
                           {s.requirement_name ? ` · ${s.requirement_name}` : ""}
                         </div>
@@ -91,7 +96,10 @@ export function SubmissionHistoryCard({ profile }: { profile: ParticipantProfile
                       <td className="px-4 py-2 text-right font-mono">
                         {s.error_count}
                         {s.warning_count ? (
-                          <span className="text-[#7B8798]"> +{s.warning_count}w</span>
+                          <span className="text-[#5B6878] dark:text-slate-400">
+                            {" "}
+                            +{s.warning_count}w
+                          </span>
                         ) : null}
                       </td>
                     </tr>

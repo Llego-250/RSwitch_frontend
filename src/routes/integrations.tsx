@@ -1,6 +1,7 @@
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -170,7 +171,7 @@ function IntegrationCatalog() {
       toolbar={
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7B8798]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
             <input
               type="search"
               value={search}
@@ -206,7 +207,7 @@ function IntegrationCatalog() {
           {canManage && (
             <Link
               to="/onboarding"
-              className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#168FA8]"
+              className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#0F6F83] dark:text-cyan-300"
             >
               <Building2 className="h-3.5 w-3.5" /> Register participant
             </Link>
@@ -215,7 +216,7 @@ function IntegrationCatalog() {
             // REQ-MAP-009: mapping is a configuration tool within Integrations.
             <Link
               to="/mapping"
-              className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#168FA8]"
+              className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#0F6F83] dark:text-cyan-300"
             >
               <GitBranch className="h-3.5 w-3.5" /> Standards & Mapping
             </Link>
@@ -256,7 +257,9 @@ function IntegrationCatalog() {
       )}
 
       {(participants.isLoading || integrations.isLoading) && (
-        <div className="py-10 text-center text-sm text-slate-400">Loading integrations…</div>
+        <div className="py-10 text-center text-sm text-slate-600 dark:text-slate-400">
+          Loading integrations…
+        </div>
       )}
 
       <div className="space-y-4">
@@ -275,8 +278,10 @@ function IntegrationCatalog() {
                     {participant.name}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    <span className="font-semibold text-[#168FA8]">{participant.code}</span> ·{" "}
-                    {participant.type || "Type not set"}
+                    <span className="font-semibold text-[#0F6F83] dark:text-cyan-300">
+                      {participant.code}
+                    </span>{" "}
+                    · {participant.type || "Type not set"}
                     {participant.region ? ` · ${participant.region}` : ""} · {participant.status}
                   </p>
                 </div>
@@ -329,7 +334,7 @@ function IntegrationCatalog() {
           </section>
         ))}
         {!participants.isLoading && !integrations.isLoading && groups.length === 0 && (
-          <div className="py-10 text-center text-sm text-slate-400">
+          <div className="py-10 text-center text-sm text-slate-600 dark:text-slate-400">
             {(participants.data ?? []).length === 0
               ? "No participants registered yet."
               : "No data sources match these filters."}
@@ -370,7 +375,9 @@ function IntegrationCatalog() {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" | "warn" }) {
   return (
     <div>
-      <span className="text-[10px] text-slate-400 uppercase block">{label}</span>
+      <span className="text-[10px] text-slate-600 dark:text-slate-400 uppercase block">
+        {label}
+      </span>
       <span
         className={`font-semibold ${tone === "bad" ? "text-red-600" : tone === "warn" ? "text-amber-600" : "text-slate-700 dark:text-slate-200"}`}
       >
@@ -407,7 +414,7 @@ function SourceCard({
         <div>
           <div className="flex items-center gap-2">
             {automated ? (
-              <Plug className="h-4 w-4 text-[#168FA8]" />
+              <Plug className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" />
             ) : (
               <Database className="h-4 w-4 text-slate-500" />
             )}
@@ -475,7 +482,7 @@ function SourceCard({
           <button
             onClick={onUpload}
             disabled={s.paused}
-            className="h-8 px-3 rounded-lg text-xs font-semibold bg-[#168FA8] text-white hover:bg-[#0F6F83] inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="h-8 px-3 rounded-lg text-xs font-semibold bg-[#0F6F83] text-white hover:bg-[#0B5A6B] inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5" /> Upload file
           </button>
@@ -485,7 +492,7 @@ function SourceCard({
             onClick={onSync}
             disabled={!s.configured || s.paused || !!s.active_job || syncing}
             title={!s.configured ? "Configure the endpoint and credentials first" : undefined}
-            className="h-8 px-3 rounded-lg text-xs font-semibold bg-[#168FA8] text-white hover:bg-[#0F6F83] inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="h-8 px-3 rounded-lg text-xs font-semibold bg-[#0F6F83] text-white hover:bg-[#0B5A6B] inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} /> Sync now
           </button>
@@ -527,6 +534,8 @@ function SourceFormModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   const templates = useTemplates();
   const mappings = useMappings();
   const [form, setForm] = useState({
@@ -591,17 +600,20 @@ function SourceFormModal({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-bold text-base text-slate-900 dark:text-white">
+          <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
             {source ? `Configure ${source.source_name}` : "Add data source"}
           </h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -828,6 +840,8 @@ function HistoryDrawer({
   canDownload: boolean;
   onClose: () => void;
 }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   const [openId, setOpenId] = useState<number | undefined>();
   const [error, setError] = useState<string | null>(null);
   const list = useParticipantSubmissions(participant.id);
@@ -836,32 +850,37 @@ function HistoryDrawer({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="w-full max-w-2xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 p-6 shadow-2xl overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-4">
           <div>
-            <h2 className="font-bold text-base text-slate-900 dark:text-white">
+            <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
               Submission history
             </h2>
-            <p className="text-xs text-[#168FA8] font-semibold">
+            <p className="text-xs text-[#0F6F83] dark:text-cyan-300 font-semibold">
               {participant.name} · {participant.code} — every transfer, failed attempts included
             </p>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        {list.isLoading && <div className="text-xs text-slate-400">Loading…</div>}
+        {list.isLoading && (
+          <div className="text-xs text-slate-600 dark:text-slate-400">Loading…</div>
+        )}
         {list.error && <div className="text-xs text-red-600">{errorMessage(list.error)}</div>}
         {error && <div className="text-xs text-red-600 mb-2">{error}</div>}
         {list.data?.length === 0 && (
-          <div className="text-xs text-slate-400">No data submitted yet.</div>
+          <div className="text-xs text-slate-600 dark:text-slate-400">No data submitted yet.</div>
         )}
         <div className="space-y-2">
           {list.data?.map((s) => (
@@ -902,7 +921,7 @@ function HistoryDrawer({
                 {(s.error_count > 0 || s.warning_count > 0) && (
                   <button
                     onClick={() => setOpenId(openId === s.id ? undefined : s.id)}
-                    className="text-[11px] font-semibold text-[#168FA8] hover:underline"
+                    className="text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
                   >
                     {openId === s.id ? "Hide report" : "View report"}
                   </button>
@@ -914,7 +933,7 @@ function HistoryDrawer({
                         .download(`/submissions/${s.id}/download`, s.filename)
                         .catch((e) => setError(errorMessage(e)))
                     }
-                    className="text-[11px] font-semibold text-[#168FA8] hover:underline"
+                    className="text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
                   >
                     Download file
                   </button>
@@ -933,7 +952,7 @@ function HistoryDrawer({
 
 function IssueReport({ loading, submission }: { loading: boolean; submission?: Submission }) {
   if (loading || !submission)
-    return <div className="text-[11px] text-slate-400">Loading report…</div>;
+    return <div className="text-[11px] text-slate-600 dark:text-slate-400">Loading report…</div>;
   const rows = [
     ...normalizeIssues(submission.errors).map((i) => ({ ...i, level: "Error" })),
     ...normalizeIssues(submission.warnings).map((i) => ({ ...i, level: "Warning" })),

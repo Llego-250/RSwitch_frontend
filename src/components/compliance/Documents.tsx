@@ -73,7 +73,7 @@ export function DocumentsPanel({
     <SectionCard
       title={
         <span className="flex items-center gap-2">
-          <FolderOpen className="h-4 w-4 text-[#168FA8]" /> Required documents
+          <FolderOpen className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Required documents
         </span>
       }
       noPad
@@ -195,12 +195,12 @@ function DocumentTableRow({
     >
       <td className={tdCls}>
         <div className="font-semibold">{row.participant_name}</div>
-        <div className="text-[11px] text-[#7B8798]">{row.institution_type}</div>
+        <div className="text-[11px] text-[#5B6878] dark:text-slate-400">{row.institution_type}</div>
       </td>
       <td className={tdCls}>
         {row.doc_type}
         {row.renewal_months && (
-          <div className="text-[11px] text-[#7B8798]">
+          <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
             renewed every {row.renewal_months} months
           </div>
         )}
@@ -209,20 +209,22 @@ function DocumentTableRow({
         {row.document ? (
           <DocLine doc={row.document} />
         ) : (
-          <span className="text-[#7B8798]">Nothing on file</span>
+          <span className="text-[#5B6878] dark:text-slate-400">Nothing on file</span>
         )}
       </td>
       <td className={tdCls}>
         <StatusPill status={row.expiry_status} />
         {row.expiry_date && (
-          <div className="text-[11px] text-[#7B8798] mt-1">{fmtDay(row.expiry_date)}</div>
+          <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-1">
+            {fmtDay(row.expiry_date)}
+          </div>
         )}
       </td>
       <td className={tdCls}>
         {row.requirement ? (
           <button onClick={() => onOpen(row.requirement!.id)} className="text-left cursor-pointer">
             <StatusPill status={row.requirement.status} />
-            <div className="text-[11px] text-[#168FA8] hover:underline mt-1">
+            <div className="text-[11px] text-[#0F6F83] dark:text-cyan-300 hover:underline mt-1">
               {row.requirement.requirement_name} · due {fmtDay(row.requirement.due_date)}
             </div>
             <span className="text-xs underline text-[#0F6F83] dark:text-cyan-300">
@@ -230,24 +232,26 @@ function DocumentTableRow({
             </span>
           </button>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">Not tracked in the register</span>
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+            Not tracked in the register
+          </span>
         )}
       </td>
       <td className={tdCls}>
         {row.latest_upload && row.latest_upload.review_status !== "Approved" ? (
           <div>
             <StatusPill status={row.latest_upload.review_status || "Submitted"} />
-            <div className="text-[11px] text-[#7B8798] mt-1">
+            <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-1">
               {row.latest_upload.ref} · {fmtDate(row.latest_upload.uploaded_at)}
             </div>
             {row.latest_upload.rejection_reason && (
-              <div className="text-[11px] text-[#C2410C] mt-0.5">
+              <div className="text-[11px] text-[#C2410C] dark:text-orange-300 mt-0.5">
                 {row.latest_upload.rejection_reason}
               </div>
             )}
           </div>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">—</span>
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">—</span>
         )}
       </td>
       <td className={`${tdCls} text-right`}>
@@ -279,7 +283,7 @@ function DocLine({ doc }: { doc: ComplianceDoc }) {
   return (
     <div>
       <FileDownload item={{ ...doc, kind: "document" }} showName />
-      <div className="text-[11px] text-[#7B8798]">
+      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
         {doc.ref} · {fmtDate(doc.uploaded_at)}
         {doc.uploaded_by ? ` · ${doc.uploaded_by}` : ""}
         {doc.reviewed_by ? ` · approved by ${doc.reviewed_by}` : ""}
@@ -382,7 +386,7 @@ export function DocumentUploadModal({
     >
       {done ? (
         <div className="rounded-xl border border-[#16A979]/30 bg-[#E8F7F1] dark:bg-emerald-950/30 px-4 py-3 text-xs space-y-1">
-          <div className="font-semibold text-[#12825E]">
+          <div className="font-semibold text-[#0E7A57] dark:text-emerald-300">
             {done.ref} uploaded
             {done.review_status ? ` — status “${done.review_status}”` : " and filed"}.
           </div>

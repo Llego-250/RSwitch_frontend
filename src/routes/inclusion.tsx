@@ -159,7 +159,7 @@ function Inclusion() {
           {Object.values(filters).some(Boolean) && (
             <button
               onClick={() => setFilters({})}
-              className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
             >
               Clear filters
             </button>
@@ -211,7 +211,7 @@ function Inclusion() {
                       onClick={() => setChartKey(m.key)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                         chartMetric?.key === m.key
-                          ? "bg-[#168FA8] text-white border-[#168FA8]"
+                          ? "bg-[#0F6F83] text-white border-[#168FA8]"
                           : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
                       }`}
                     >
@@ -292,10 +292,10 @@ function MetricTile({ m }: { m: InclusionMetric }) {
           {formatMetric(m.value, m.unit, true)}
         </div>
       ) : (
-        <div className="text-sm font-semibold text-[#7B8798]">{m.status}</div>
+        <div className="text-sm font-semibold text-[#5B6878] dark:text-slate-400">{m.status}</div>
       )}
       <div className="text-[11px] text-[#526174] dark:text-slate-400">{m.description}</div>
-      <div className="mt-auto pt-1 border-t border-[#DCE3E8] dark:border-slate-800 text-[10px] text-[#7B8798] space-y-0.5">
+      <div className="mt-auto pt-1 border-t border-[#DCE3E8] dark:border-slate-800 text-[10px] text-[#5B6878] dark:text-slate-400 space-y-0.5">
         <div>Source: {m.data_source}</div>
         <div>Last updated: {fmtDate(m.last_updated)}</div>
       </div>
@@ -306,7 +306,7 @@ function MetricTile({ m }: { m: InclusionMetric }) {
 function ChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <SectionCard title={<span className="text-sm">{title}</span>}>
-      <div className="h-56 text-[#168FA8] dark:text-[#2AA3BE]">{children}</div>
+      <div className="h-56 text-[#0F6F83] dark:text-[#0F6F83]">{children}</div>
     </SectionCard>
   );
 }
@@ -436,7 +436,7 @@ function SegmentTable({
                   <div className="font-semibold text-[#172033] dark:text-white whitespace-nowrap">
                     {r.label}
                   </div>
-                  <div className="text-[10px] text-[#7B8798]">{r.sub}</div>
+                  <div className="text-[10px] text-[#5B6878] dark:text-slate-400">{r.sub}</div>
                 </td>
                 {metrics.map((m) => (
                   <td
@@ -446,7 +446,10 @@ function SegmentTable({
                     {m.available ? (
                       formatMetric(r.values[m.key], m.unit, true)
                     ) : (
-                      <span className="text-[10px] font-sans text-[#7B8798]" title={m.data_source}>
+                      <span
+                        className="text-[10px] font-sans text-[#5B6878] dark:text-slate-400"
+                        title={m.data_source}
+                      >
                         Awaiting data
                       </span>
                     )}
@@ -458,7 +461,7 @@ function SegmentTable({
         </table>
       </div>
       {note && (
-        <p className="px-4 py-2 text-[10px] text-[#7B8798] border-t border-[#DCE3E8] dark:border-slate-800">
+        <p className="px-4 py-2 text-[10px] text-[#5B6878] dark:text-slate-400 border-t border-[#DCE3E8] dark:border-slate-800">
           {note}
         </p>
       )}
@@ -513,7 +516,7 @@ function Matrix({ d, metric }: { d: InclusionDashboard; metric: InclusionMetric 
             </tbody>
           </table>
         </div>
-        <p className="px-4 py-2 text-[10px] text-[#7B8798] border-t border-[#DCE3E8] dark:border-slate-800">
+        <p className="px-4 py-2 text-[10px] text-[#5B6878] dark:text-slate-400 border-t border-[#DCE3E8] dark:border-slate-800">
           Source: {metric.data_source}. "—" = no institution of that type reported in that region.
         </p>
       </SectionCard>
@@ -529,13 +532,13 @@ function Registry() {
       <SectionCard
         title={
           <span className="text-sm flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-[#168FA8]" /> Metric definitions
+            <BookOpen className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Metric definitions
           </span>
         }
         action={
           <button
             onClick={() => setOpen((o) => !o)}
-            className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
           >
             {open ? "Hide" : "Show"}
           </button>
@@ -545,7 +548,9 @@ function Registry() {
         {open && (
           <div className="overflow-x-auto">
             {registry.error ? (
-              <p className="p-4 text-xs text-[#B4233F]">{errorMessage(registry.error)}</p>
+              <p className="p-4 text-xs text-[#B4233F] dark:text-rose-300">
+                {errorMessage(registry.error)}
+              </p>
             ) : (
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/50 text-[#526174] dark:text-slate-400">

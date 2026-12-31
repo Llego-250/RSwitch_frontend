@@ -158,7 +158,7 @@ function OrganizationSection({
                   className="h-full w-full object-contain p-1"
                 />
               ) : (
-                <span className="text-[10px] text-slate-400 text-center px-1">No logo</span>
+                <span className="text-[10px] text-slate-600 text-center px-1">No logo</span>
               )}
             </div>
             {canEdit && (
@@ -185,7 +185,7 @@ function OrganizationSection({
                     Remove
                   </button>
                 )}
-                <span className="text-[11px] text-slate-400 basis-full">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400 basis-full">
                   PNG, JPEG or WebP, up to 2 MB. Shown in the header for every user.
                 </span>
               </div>
@@ -382,7 +382,8 @@ function SecuritySection({ initial, canEdit }: { initial: SecuritySettings; canE
                   htmlFor={`sec-${f.key}`}
                   className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  {f.label} <span className="font-normal text-slate-400">({f.unit})</span>
+                  {f.label}{" "}
+                  <span className="font-normal text-slate-600 dark:text-slate-400">({f.unit})</span>
                 </label>
                 <input
                   id={`sec-${f.key}`}
@@ -398,7 +399,9 @@ function SecuritySection({ initial, canEdit }: { initial: SecuritySettings; canE
                 {error ? (
                   <FieldError message={error} />
                 ) : (
-                  f.hint && <p className="mt-1 text-[11px] text-slate-400">{f.hint}</p>
+                  f.hint && (
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">{f.hint}</p>
+                  )
                 )}
               </div>
             );
@@ -462,7 +465,9 @@ function LeadTimes({
       <p className="text-[11px] text-slate-500 mb-2">{hint}</p>
       <div className="flex flex-wrap items-center gap-2">
         {values.length === 0 && (
-          <span className="text-[11px] text-slate-400">No reminders configured.</span>
+          <span className="text-[11px] text-slate-600 dark:text-slate-400">
+            No reminders configured.
+          </span>
         )}
         {values.map((d) => (
           <span
@@ -474,7 +479,7 @@ function LeadTimes({
               <button
                 aria-label={`Remove ${d} days`}
                 onClick={() => onChange(values.filter((v) => v !== d))}
-                className="ml-1 text-[#0F6F83]/70 hover:text-red-500"
+                className="ml-1 text-[#0F6F83] dark:text-cyan-300/70 hover:text-red-500"
               >
                 ×
               </button>
@@ -497,7 +502,7 @@ function LeadTimes({
             />
             <button
               onClick={add}
-              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[#168FA8] font-semibold inline-flex items-center gap-1"
+              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[#0F6F83] dark:text-cyan-300 font-semibold inline-flex items-center gap-1"
             >
               <Plus className="h-3.5 w-3.5" /> Add
             </button>
@@ -592,7 +597,10 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {events.isLoading && (
               <tr>
-                <td colSpan={4} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={4}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   Loading…
                 </td>
               </tr>
@@ -619,7 +627,7 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
                   <div className="flex items-center justify-end gap-2">
                     {e.always_on && (
                       <span
-                        className="inline-flex items-center gap-1 text-[10px] text-slate-400"
+                        className="inline-flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400"
                         title="Transactional email; can't be switched off"
                       >
                         <Lock className="h-3 w-3" /> Always on
@@ -760,7 +768,7 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
-                className="inline-flex items-center gap-1 font-semibold text-[#168FA8]"
+                className="inline-flex items-center gap-1 font-semibold text-[#0F6F83] dark:text-cyan-300"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{" "}
                 {copied ? "Copied" : "Copy"}
@@ -773,10 +781,10 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
         )}
         {error && <Banner tone="error">{error}</Banner>}
         <div className="space-y-2">
-          {keys.isLoading && <p className="text-slate-400">Loading…</p>}
+          {keys.isLoading && <p className="text-slate-600 dark:text-slate-400">Loading…</p>}
           {keys.error && <Banner tone="error">{errorMessage(keys.error)}</Banner>}
           {keys.data?.length === 0 && (
-            <p className="text-slate-400">No API keys have been created.</p>
+            <p className="text-slate-600 dark:text-slate-400">No API keys have been created.</p>
           )}
           {(keys.data ?? []).map((k) => (
             <div
@@ -785,11 +793,13 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
             >
               <div className="min-w-0">
                 <span className="font-bold text-slate-900 dark:text-white block">{k.name}</span>
-                <span className="font-mono text-[11px] text-[#168FA8]">{k.masked}</span>
+                <span className="font-mono text-[11px] text-[#0F6F83] dark:text-cyan-300">
+                  {k.masked}
+                </span>
                 <span className="text-[10px] text-slate-500 block mt-0.5">
                   Access: {k.scopes.length ? k.scopes.join(", ") : "full (acts as its creator)"}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
+                <span className="text-[10px] text-slate-600 dark:text-slate-400 block mt-0.5">
                   Created {new Date(k.created_at + "Z").toLocaleDateString()} by {k.owner || "—"} ·
                   Last used{" "}
                   {k.last_used_at ? new Date(k.last_used_at + "Z").toLocaleString() : "never"}
@@ -942,7 +952,10 @@ function EmailLogSection() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {log.isLoading && (
               <tr>
-                <td colSpan={5} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={5}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   Loading…
                 </td>
               </tr>
@@ -956,7 +969,10 @@ function EmailLogSection() {
             )}
             {log.data?.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={5}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   No emails have been sent yet.
                 </td>
               </tr>
@@ -1053,7 +1069,7 @@ function Settings() {
                 aria-current={on ? "page" : undefined}
                 className={`w-full p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
                   on
-                    ? "bg-[#168FA8] text-white border-[#168FA8] shadow-xs"
+                    ? "bg-[#0F6F83] text-white border-[#168FA8] shadow-xs"
                     : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >

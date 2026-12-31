@@ -73,9 +73,13 @@ export function WidgetCard({
             className="font-bold text-[15px] text-[#172033] dark:text-white flex items-center gap-2"
           >
             {widget.title}
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#168FA8]" />}
+            {busy && (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F6F83] dark:text-cyan-300" />
+            )}
           </h3>
-          <p className="text-[11px] text-[#7B8798] mt-0.5 leading-snug">{widget.description}</p>
+          <p className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-0.5 leading-snug">
+            {widget.description}
+          </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {widget.period && (
@@ -97,7 +101,7 @@ export function WidgetCard({
               onClick={() => open(widget.link)}
               aria-label={`Open ${widget.title}`}
               title="Open the module"
-              className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#168FA8] hover:bg-[#E7F5F8] dark:hover:bg-cyan-950/40 cursor-pointer"
+              className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#0F6F83] dark:text-cyan-300 hover:bg-[#E7F5F8] dark:hover:bg-cyan-950/40 cursor-pointer"
             >
               <ArrowUpRight className="h-4 w-4" />
             </button>
@@ -106,7 +110,9 @@ export function WidgetCard({
       </header>
       <div className="px-5 py-4 flex-1 min-w-0">{children}</div>
       {widget.note && (
-        <p className="px-5 pb-3 text-[10.5px] text-[#7B8798] leading-snug">{widget.note}</p>
+        <p className="px-5 pb-3 text-[10.5px] text-[#5B6878] dark:text-slate-400 leading-snug">
+          {widget.note}
+        </p>
       )}
     </section>
   );
@@ -124,9 +130,9 @@ export function Stat({
 }) {
   const color = {
     default: "text-[#172033] dark:text-white",
-    bad: "text-[#DC3154]",
+    bad: "text-[#B4233F] dark:text-rose-300",
     warn: "text-[#B45309] dark:text-amber-300",
-    good: "text-[#12825E] dark:text-emerald-300",
+    good: "text-[#0E7A57] dark:text-emerald-300",
   }[tone];
   return (
     <div className="min-w-0">
@@ -150,7 +156,7 @@ export interface Segment {
  * always shown as text, never by colour alone. */
 export function SegmentBar({ segments, empty }: { segments: Segment[]; empty: string }) {
   const total = segments.reduce((s, x) => s + x.value, 0);
-  if (!total) return <p className="text-xs text-[#7B8798] py-2">{empty}</p>;
+  if (!total) return <p className="text-xs text-[#5B6878] dark:text-slate-400 py-2">{empty}</p>;
   return (
     <div>
       <div className="flex h-3 w-full gap-[2px] rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -181,9 +187,9 @@ export function SegmentBar({ segments, empty }: { segments: Segment[]; empty: st
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-[#7B8798] py-3">{children}</p>;
+  return <p className="text-xs text-[#5B6878] dark:text-slate-400 py-3">{children}</p>;
 }
 
 export function Caption({ children }: { children: ReactNode }) {
-  return <p className="text-[11px] text-[#7B8798] mt-3">{children}</p>;
+  return <p className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-3">{children}</p>;
 }

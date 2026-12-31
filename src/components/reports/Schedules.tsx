@@ -40,7 +40,9 @@ export function Schedules({ canSchedule, onNew }: { canSchedule: boolean; onNew:
             New schedule
           </SmallButton>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">Scheduling is for Compliance users</span>
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+            Scheduling is for Compliance users
+          </span>
         )
       }
     >
@@ -82,7 +84,9 @@ export function Schedules({ canSchedule, onNew }: { canSchedule: boolean; onNew:
                 <tr key={s.id}>
                   <td className={tdCls}>
                     <div className="font-semibold">{s.name}</div>
-                    <div className="text-[10.5px] text-[#7B8798] uppercase">{s.format}</div>
+                    <div className="text-[10.5px] text-[#5B6878] dark:text-slate-400 uppercase">
+                      {s.format}
+                    </div>
                   </td>
                   <td className={tdCls}>{s.report_name}</td>
                   <td className={tdCls}>{s.frequency}</td>

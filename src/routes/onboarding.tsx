@@ -255,7 +255,8 @@ function OnboardingRoute() {
         <SectionCard
           title={
             <span className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-[#168FA8]" /> Institution (§10.1)
+              <Building2 className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Institution
+              (§10.1)
             </span>
           }
         >
@@ -375,7 +376,8 @@ function OnboardingRoute() {
         <SectionCard
           title={
             <span className="flex items-center gap-2">
-              <Plug className="h-4 w-4 text-[#168FA8]" /> First data source (§10.2)
+              <Plug className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> First data source
+              (§10.2)
             </span>
           }
           action={

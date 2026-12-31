@@ -134,12 +134,13 @@ export function ReviewQueuePanel({
       <SectionCard
         title={
           <span className="flex items-center gap-2">
-            <Inbox className="h-4 w-4 text-[#168FA8]" /> Awaiting review ({awaiting_review.length})
+            <Inbox className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Awaiting review (
+            {awaiting_review.length})
           </span>
         }
         action={
           !canManage ? (
-            <span className="text-[11px] text-[#7B8798]">
+            <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
               View only · Compliance reviews submissions
             </span>
           ) : undefined
@@ -204,8 +205,8 @@ export function ReviewQueuePanel({
       <SectionCard
         title={
           <span className="flex items-center gap-2">
-            <Send className="h-4 w-4 text-[#C2410C]" /> Needs follow-up with the institution (
-            {needs_follow_up.length})
+            <Send className="h-4 w-4 text-[#C2410C] dark:text-orange-300" /> Needs follow-up with
+            the institution ({needs_follow_up.length})
           </span>
         }
         noPad
@@ -245,8 +246,8 @@ export function ReviewQueuePanel({
       <SectionCard
         title={
           <span className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-[#B45309]" /> Waiting for a corrected file (
-            {awaiting_correction.length})
+            <Clock className="h-4 w-4 text-[#B45309] dark:text-amber-300" /> Waiting for a corrected
+            file ({awaiting_correction.length})
           </span>
         }
         noPad
@@ -317,31 +318,33 @@ function EntryRow({
           {entry.requirement ? (
             <button
               onClick={() => onOpen(entry.requirement!.id)}
-              className="text-xs text-[#168FA8] hover:underline cursor-pointer text-left"
+              className="text-xs text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer text-left"
             >
               {entry.requirement.requirement_name}
               {cycle ? ` · ${cycle.period} cycle, due ${fmtDay(cycle.due_date)}` : ""}
             </button>
           ) : (
-            <div className="text-xs text-[#7B8798]">Not linked to a register requirement</div>
+            <div className="text-xs text-[#5B6878] dark:text-slate-400">
+              Not linked to a register requirement
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {cycle && <StatusPill status={cycle.status} />}
           {cycle && cycle.status !== "Approved" && (
             <span
-              className={`text-[11px] ${overdue ? "text-[#DC3154] font-semibold" : "text-[#7B8798]"}`}
+              className={`text-[11px] ${overdue ? "text-[#B4233F] dark:text-rose-300 font-semibold" : "text-[#5B6878] dark:text-slate-400"}`}
             >
               {dueText(cycle.days_until_due, overdue)}
             </span>
           )}
           {entry.received_in_time === false && (
-            <span className="text-[11px] font-semibold text-[#C2410C]">
+            <span className="text-[11px] font-semibold text-[#C2410C] dark:text-orange-300">
               Received after the due date
             </span>
           )}
           {entry.cycle_closed && (
-            <span className="text-[11px] text-[#7B8798]">
+            <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
               Cycle already approved — this decides the file only
             </span>
           )}
@@ -352,10 +355,10 @@ function EntryRow({
       ) : entry.item ? (
         <ItemSummary item={entry.item} />
       ) : (
-        <div className="text-xs text-[#7B8798]">No file in this cycle.</div>
+        <div className="text-xs text-[#5B6878] dark:text-slate-400">No file in this cycle.</div>
       )}
       {cycle?.correction_requested_at && (
-        <div className="text-[11px] text-[#B45309]">
+        <div className="text-[11px] text-[#B45309] dark:text-amber-300">
           Corrected file requested {fmtDateTime(cycle.correction_requested_at)} by{" "}
           {cycle.correction_requested_by}
           {cycle.correction_note ? ` — “${cycle.correction_note}”` : ""}
@@ -513,7 +516,7 @@ function DecisionDialog({
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>
-          <p className="text-[11px] text-[#7B8798]">
+          <p className="text-[11px] text-[#5B6878] dark:text-slate-400">
             Approving closes the {entry.cycle?.period ?? "current"} cycle
             {entry.requirement && entry.requirement.frequency !== "Ad hoc"
               ? ` and opens the next ${entry.requirement.frequency.toLowerCase()} cycle with its due date calculated from the frequency.`

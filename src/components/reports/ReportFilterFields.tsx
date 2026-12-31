@@ -112,11 +112,13 @@ export function ReportFilterFields({
             </Field>
           </div>
           {type.date_basis && (
-            <p className="text-[11px] text-[#7B8798] mt-1">Date range: {type.date_basis}</p>
+            <p className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-1">
+              Date range: {type.date_basis}
+            </p>
           )}
         </div>
       )}
-      {type.note && <p className="text-[11px] text-[#7B8798]">{type.note}</p>}
+      {type.note && <p className="text-[11px] text-[#5B6878] dark:text-slate-400">{type.note}</p>}
     </div>
   );
 }

@@ -38,7 +38,7 @@ export function NotesCard({
     <SectionCard
       title={
         <>
-          <StickyNote className="h-5 w-5 text-[#168FA8]" /> Notes
+          <StickyNote className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Notes
         </>
       }
     >
@@ -74,7 +74,7 @@ export function NotesCard({
                 key={n.id}
                 className="p-3 rounded-xl border border-[#DCE3E8] dark:border-slate-700 text-xs"
               >
-                <div className="text-[11px] text-[#7B8798] mb-1">
+                <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mb-1">
                   {n.author} · {fmtDateTime(n.created_at)}
                 </div>
                 <div className="whitespace-pre-wrap text-[#172033] dark:text-slate-100">

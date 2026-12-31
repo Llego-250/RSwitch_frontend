@@ -57,7 +57,7 @@ function FileInput({ file, onChange }: { file: File | null; onChange: (f: File |
         className="block w-full text-xs text-[#526174] dark:text-slate-300 file:mr-3 file:h-9 file:px-3 file:rounded-xl file:border-0 file:bg-[#E7F5F8] file:text-[#0F6F83] file:font-semibold file:cursor-pointer"
       />
       {file && (
-        <div className="mt-1 text-[11px] text-[#7B8798]">
+        <div className="mt-1 text-[11px] text-[#5B6878] dark:text-slate-400">
           {file.name} · {fmtBytes(file.size)}
         </div>
       )}
@@ -342,11 +342,13 @@ function DocumentRow({
       <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 align-top">
         <td className="px-4 py-3">
           <div className="flex items-start gap-2">
-            <FileText className="h-4 w-4 mt-0.5 text-[#168FA8] shrink-0" />
+            <FileText className="h-4 w-4 mt-0.5 text-[#0F6F83] dark:text-cyan-300 shrink-0" />
             <div className="min-w-0">
               <div className="font-semibold text-[#172033] dark:text-white">{doc.title}</div>
-              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[#7B8798]">
-                <span className="font-semibold text-[#168FA8]">{doc.category}</span>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[#5B6878] dark:text-slate-400">
+                <span className="font-semibold text-[#0F6F83] dark:text-cyan-300">
+                  {doc.category}
+                </span>
                 <AccessBadge level={doc.access_level} />
                 {doc.meeting_title && <span>Meeting: {doc.meeting_title}</span>}
               </div>
@@ -357,7 +359,7 @@ function DocumentRow({
           <CommitteeChip name={doc.committee} type={committeeType} />
         </td>
         <td className="px-4 py-3">
-          <div className="font-mono font-bold text-[#168FA8]">{doc.version}</div>
+          <div className="font-mono font-bold text-[#0F6F83] dark:text-cyan-300">{doc.version}</div>
           {older.length > 0 && (
             <button className={`${linkBtnCls} mt-0.5 text-[11px]`} onClick={() => setOpen(!open)}>
               {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
@@ -367,7 +369,9 @@ function DocumentRow({
         </td>
         <td className="px-4 py-3 text-[#526174] dark:text-slate-300">
           <div>{fmtDate(doc.uploaded_at)}</div>
-          <div className="text-[11px] text-[#7B8798]">{doc.uploaded_by || "Unknown uploader"}</div>
+          <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
+            {doc.uploaded_by || "Unknown uploader"}
+          </div>
         </td>
         <td className="px-4 py-3 text-right">
           <div className="flex flex-wrap items-center justify-end gap-3">
@@ -450,7 +454,7 @@ export function DocumentsPanel({ canManage }: { canManage: boolean }) {
     <SectionCard
       title={
         <>
-          <FileText className="h-5 w-5 text-[#168FA8]" /> Document repository
+          <FileText className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Document repository
         </>
       }
       action={
@@ -469,7 +473,7 @@ export function DocumentsPanel({ canManage }: { canManage: boolean }) {
             onClick={() => setCategory(c)}
             className={`h-7 px-3 rounded-lg text-xs font-medium border cursor-pointer ${
               category === c
-                ? "bg-[#168FA8] text-white font-semibold border-[#168FA8]"
+                ? "bg-[#0F6F83] text-white font-semibold border-[#168FA8]"
                 : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
             }`}
           >
@@ -502,7 +506,7 @@ export function DocumentsPanel({ canManage }: { canManage: boolean }) {
           ))}
         </select>
         <div className="relative ml-auto">
-          <Search className="h-3.5 w-3.5 absolute left-2.5 top-2 text-[#7B8798]" />
+          <Search className="h-3.5 w-3.5 absolute left-2.5 top-2 text-[#5B6878] dark:text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}

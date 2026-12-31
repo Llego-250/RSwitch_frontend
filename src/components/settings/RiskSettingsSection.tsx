@@ -113,7 +113,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
   if (!m || !form) {
     return (
       <SectionCard title="Participant risk scoring">
-        <p className="text-xs text-slate-400">Loading…</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">Loading…</p>
       </SectionCard>
     );
   }
@@ -165,7 +165,9 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
         <div>
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-semibold text-[#172033] dark:text-white">Category weights</h3>
-            <span className={`font-mono ${catTotal === 100 ? "text-[#0E7A57]" : "text-red-600"}`}>
+            <span
+              className={`font-mono ${catTotal === 100 ? "text-[#0E7A57] dark:text-emerald-300" : "text-red-600"}`}
+            >
               total {catTotal} / 100
             </span>
           </div>
@@ -214,13 +216,15 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
                 <span className="font-semibold text-[#172033] dark:text-white">
                   {meta.label} indicators
                 </span>
-                <span className={`font-mono ${total === 100 ? "text-[#0E7A57]" : "text-red-600"}`}>
+                <span
+                  className={`font-mono ${total === 100 ? "text-[#0E7A57] dark:text-emerald-300" : "text-red-600"}`}
+                >
                   total {total} / 100
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="text-[10px] uppercase tracking-wide text-[#7B8798]">
+                  <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                     <tr>
                       <th className="px-3 py-2 text-left font-semibold">Indicator</th>
                       <th className="px-2 py-2 text-left font-semibold">On</th>
@@ -255,7 +259,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
                             <div className="font-semibold text-[#172033] dark:text-slate-100">
                               {i.label}
                             </div>
-                            <div className="text-[11px] text-[#7B8798]">
+                            <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                               {i.unit} · {i.window}
                               {i.srs_component ? ` · §11.5 ${i.srs_component}` : ""}
                             </div>
@@ -381,7 +385,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
             {errors.lookback_months && (
               <p className="mt-1 text-[11px] text-red-600">{errors.lookback_months}</p>
             )}
-            <p className="mt-1 text-[11px] text-[#7B8798]">
+            <p className="mt-1 text-[11px] text-[#5B6878] dark:text-slate-400">
               Technical indicators always cover the last {m.technical_window_days} days
               (REQ-P360-007).
             </p>
@@ -390,7 +394,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
 
         <button
           onClick={() => setShowDefinitions((v) => !v)}
-          className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+          className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
         >
           {showDefinitions
             ? "Hide indicator definitions"
@@ -424,7 +428,7 @@ export function RiskSettingsSection({ canEdit }: { canEdit: boolean }) {
             </PrimaryButton>
           </div>
         ) : (
-          <p className="text-[11px] text-[#7B8798]">
+          <p className="text-[11px] text-[#5B6878] dark:text-slate-400">
             Read-only — only Technical/Admin users can change the methodology.
           </p>
         )}

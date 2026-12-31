@@ -94,7 +94,7 @@ function Dashboard() {
             inScope={d?.participants_in_scope}
             total={d?.participants_total}
           />
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7B8798]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5B6878] dark:text-slate-400">
             {d && (
               <span>
                 Updated {fmtTime(d.generated_at)} · computed in {d.elapsed_ms} ms
@@ -102,7 +102,7 @@ function Dashboard() {
             )}
             <button
               onClick={() => dash.refetch()}
-              className="inline-flex items-center gap-1 font-semibold text-[#168FA8] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
             >
               <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
               Refresh now
@@ -112,7 +112,7 @@ function Dashboard() {
               aria-pressed={autoRefresh}
               className={`ml-auto px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
                 autoRefresh
-                  ? "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30"
+                  ? "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30"
                   : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -129,7 +129,9 @@ function Dashboard() {
         </div>
       )}
       {!d && dash.isLoading && (
-        <div className="py-16 text-center text-sm text-[#7B8798]">Loading your dashboard…</div>
+        <div className="py-16 text-center text-sm text-[#5B6878] dark:text-slate-400">
+          Loading your dashboard…
+        </div>
       )}
       {d && (
         <div className="space-y-5">

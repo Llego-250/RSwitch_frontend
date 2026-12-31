@@ -89,7 +89,7 @@ function ResetPassword() {
           }}
           noValidate
         >
-          <KeyRound size={40} strokeWidth={1.5} className="mb-3 text-[var(--primary-500)]" />
+          <KeyRound size={40} strokeWidth={1.5} className="mb-3 text-[var(--primary-700)]" />
           <div className="mb-1.5 text-xl font-bold text-[var(--neutral-900)]">
             Choose a new password
           </div>

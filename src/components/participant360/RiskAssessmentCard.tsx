@@ -18,7 +18,8 @@ import {
 import { Empty, Pill } from "./ui";
 
 function ScoreBar({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-[11px] text-[#7B8798]">—</span>;
+  if (score === null)
+    return <span className="text-[11px] text-[#5B6878] dark:text-slate-400">—</span>;
   const tone = score >= 66 ? "bg-[#DC3154]" : score >= 33 ? "bg-[#D97706]" : "bg-[#16A979]";
   return (
     <div className="flex items-center gap-2 min-w-[90px]">
@@ -51,7 +52,7 @@ function CategoryBlock({ category }: { category: RiskCategoryScore }) {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="text-[10px] uppercase tracking-wide text-[#7B8798]">
+          <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
             <tr>
               <th className="px-4 py-2 text-left font-semibold">Indicator</th>
               <th className="px-3 py-2 text-left font-semibold">Measured</th>
@@ -76,13 +77,17 @@ function CategoryBlock({ category }: { category: RiskCategoryScore }) {
                   </div>
                   <div className="text-[11px] text-[#526174] dark:text-slate-400">{ind.detail}</div>
                   {!ind.enabled && (
-                    <div className="text-[10px] text-[#7B8798]">Disabled in Settings</div>
+                    <div className="text-[10px] text-[#5B6878] dark:text-slate-400">
+                      Disabled in Settings
+                    </div>
                   )}
                   {ind.enabled && ind.weight === 0 && (
-                    <div className="text-[10px] text-[#7B8798]">Measured, not weighted (0%)</div>
+                    <div className="text-[10px] text-[#5B6878] dark:text-slate-400">
+                      Measured, not weighted (0%)
+                    </div>
                   )}
                   {ind.enabled && ind.weight > 0 && !ind.measured && (
-                    <div className="text-[10px] text-[#7B8798]">
+                    <div className="text-[10px] text-[#5B6878] dark:text-slate-400">
                       Not measurable — weight redistributed
                     </div>
                   )}
@@ -176,14 +181,14 @@ export function RiskAssessmentCard({ risk }: { risk: ParticipantRisk | null }) {
     <SectionCard
       title={
         <>
-          <Gauge className="h-5 w-5 text-[#168FA8]" /> Risk assessment
+          <Gauge className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Risk assessment
         </>
       }
       action={
         risk.methodology ? (
           <button
             onClick={() => setShowMethod((v) => !v)}
-            className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer inline-flex items-center gap-1"
+            className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer inline-flex items-center gap-1"
           >
             <Info className="h-3.5 w-3.5" /> {showMethod ? "Hide methodology" : "Methodology"}
           </button>
@@ -194,7 +199,7 @@ export function RiskAssessmentCard({ risk }: { risk: ParticipantRisk | null }) {
         {scored ? (
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-[#7B8798]">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                 Composite risk score (0 lowest – 100 highest)
               </div>
               <div className="flex items-center gap-3 mt-1">
@@ -215,7 +220,7 @@ export function RiskAssessmentCard({ risk }: { risk: ParticipantRisk | null }) {
                 </p>
               )}
             </div>
-            <p className="text-[11px] text-[#7B8798] text-right">
+            <p className="text-[11px] text-[#5B6878] dark:text-slate-400 text-right">
               Calculated {fmtDateTime(risk.computed_at)} ({risk.trigger.toLowerCase()})
               <br />
               {risk.months_of_history.toFixed(1)} months of submission history
@@ -250,13 +255,13 @@ export function RiskAssessmentCard({ risk }: { risk: ParticipantRisk | null }) {
           <div>
             <button
               onClick={() => setShowHistory((v) => !v)}
-              className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
             >
               {showHistory ? "Hide score history" : `Score history (${risk.history.length} runs)`}
             </button>
             {showHistory && (
               <table className="w-full text-xs mt-2">
-                <thead className="text-[10px] uppercase tracking-wide text-[#7B8798]">
+                <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                   <tr>
                     <th className="py-1.5 text-left font-semibold">Run</th>
                     <th className="py-1.5 text-left font-semibold">Trigger</th>

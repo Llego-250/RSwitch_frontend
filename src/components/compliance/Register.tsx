@@ -100,7 +100,8 @@ export function RegisterPanel({
     <SectionCard
       title={
         <span className="flex items-center gap-2">
-          <ClipboardList className="h-4 w-4 text-[#168FA8]" /> Compliance Register
+          <ClipboardList className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Compliance
+          Register
         </span>
       }
       action={
@@ -113,7 +114,7 @@ export function RegisterPanel({
             New requirement
           </SmallButton>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
             View only · Compliance manages the register
           </span>
         )
@@ -122,7 +123,7 @@ export function RegisterPanel({
     >
       <div className="flex flex-wrap items-center gap-2 px-6 py-3 border-b border-[#DCE3E8] dark:border-slate-800">
         <div className="relative">
-          <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7B8798]" />
+          <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6878] dark:text-slate-400" />
           <input
             className={`${selectCls} pl-8 w-56`}
             placeholder="Search requirement or reference"
@@ -190,7 +191,7 @@ export function RegisterPanel({
           />
           Show deactivated
         </label>
-        <span className="ml-auto text-[11px] text-[#7B8798]">
+        <span className="ml-auto text-[11px] text-[#5B6878] dark:text-slate-400">
           {rows.data
             ? `${shown.length} of ${rows.data.length} requirement${rows.data.length === 1 ? "" : "s"}`
             : ""}
@@ -245,28 +246,36 @@ export function RegisterPanel({
                   >
                     <td className={tdCls}>
                       <div className="font-semibold">{r.participant_name}</div>
-                      <div className="text-[11px] text-[#7B8798]">{r.institution_type}</div>
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                        {r.institution_type}
+                      </div>
                     </td>
                     <td className={tdCls}>
                       <div className="font-semibold">{r.requirement_name}</div>
-                      <div className="text-[11px] text-[#7B8798]">{r.regulatory_reference}</div>
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                        {r.regulatory_reference}
+                      </div>
                       {!r.active && (
-                        <div className="text-[11px] font-semibold text-[#7B8798]">Deactivated</div>
+                        <div className="text-[11px] font-semibold text-[#5B6878] dark:text-slate-400">
+                          Deactivated
+                        </div>
                       )}
                     </td>
                     <td className={tdCls}>
                       <div>{r.kind}</div>
-                      <div className="text-[11px] text-[#7B8798]">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                         {r.template_name ?? r.doc_type_name ?? "—"}
                       </div>
                     </td>
                     <td className={tdCls}>{r.frequency}</td>
                     <td className={tdCls}>
-                      <div className={overdue ? "font-semibold text-[#DC3154]" : ""}>
+                      <div
+                        className={overdue ? "font-semibold text-[#B4233F] dark:text-rose-300" : ""}
+                      >
                         {fmtDay(r.due_date)}
                       </div>
                       <div
-                        className={`text-[11px] ${overdue ? "text-[#DC3154]" : "text-[#7B8798]"}`}
+                        className={`text-[11px] ${overdue ? "text-[#B4233F] dark:text-rose-300" : "text-[#5B6878] dark:text-slate-400"}`}
                       >
                         {r.cycle?.period ? `${r.cycle.period} · ` : ""}
                         {r.submission_status === "Approved"
@@ -280,24 +289,28 @@ export function RegisterPanel({
                         title={meta.data?.status_help[r.submission_status]}
                       />
                       {overdue && r.stage !== "Pending" && (
-                        <div className="text-[11px] text-[#7B8798] mt-1">Latest: {r.stage}</div>
+                        <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-1">
+                          Latest: {r.stage}
+                        </div>
                       )}
                     </td>
                     <td className={tdCls}>
                       {r.latest_item ? (
                         <div>
                           <span className="font-mono text-[11px]">{r.latest_item.ref}</span>{" "}
-                          <span className="text-[11px] text-[#7B8798]">
+                          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
                             {fmtDate(r.latest_item.uploaded_at)}
                           </span>
                           {r.attempts > 1 && (
-                            <div className="text-[11px] text-[#7B8798]">
+                            <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                               {r.attempts} attempts this cycle
                             </div>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[11px] text-[#7B8798]">Nothing received</span>
+                        <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                          Nothing received
+                        </span>
                       )}
                     </td>
                     <td className={`${tdCls} text-right`} onClick={(e) => e.stopPropagation()}>
@@ -408,7 +421,11 @@ export function RequirementDetailModal({
             </Fact>
             <Fact label="Current due date">
               <span
-                className={r.submission_status === "Overdue" ? "text-[#DC3154] font-semibold" : ""}
+                className={
+                  r.submission_status === "Overdue"
+                    ? "text-[#B4233F] dark:text-rose-300 font-semibold"
+                    : ""
+                }
               >
                 {fmtDay(r.due_date)}
               </span>
@@ -422,7 +439,7 @@ export function RequirementDetailModal({
             <p className="text-xs text-[#526174] dark:text-slate-300">{r.description}</p>
           )}
           {meta.data && (
-            <p className="text-[11px] text-[#7B8798]">
+            <p className="text-[11px] text-[#5B6878] dark:text-slate-400">
               {meta.data.status_help[r.submission_status]}
               {r.frequency !== "Ad hoc"
                 ? " The next cycle's due date is calculated from the frequency once this one is approved."
@@ -454,7 +471,7 @@ export function RequirementDetailModal({
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-xl border border-[#DCE3E8] dark:border-slate-700 px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide font-semibold text-[#7B8798]">
+      <div className="text-[10px] uppercase tracking-wide font-semibold text-[#5B6878] dark:text-slate-400">
         {label}
       </div>
       <div className="mt-0.5 font-semibold text-[#172033] dark:text-slate-100">{children}</div>
@@ -504,18 +521,20 @@ function CycleCard({
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-sm text-[#172033] dark:text-white">{cycle.period}</span>
         <span
-          className={`text-[11px] ${overdue ? "text-[#DC3154] font-semibold" : "text-[#7B8798]"}`}
+          className={`text-[11px] ${overdue ? "text-[#B4233F] dark:text-rose-300 font-semibold" : "text-[#5B6878] dark:text-slate-400"}`}
         >
           due {fmtDay(cycle.due_date)}
           {cycle.status !== "Approved" ? ` · ${dueText(cycle.days_until_due, overdue)}` : ""}
         </span>
         <StatusPill status={cycle.status} />
         {overdue && cycle.stage !== "Pending" && (
-          <span className="text-[11px] text-[#7B8798]">latest: {cycle.stage}</span>
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+            latest: {cycle.stage}
+          </span>
         )}
         {cycle.status === "Approved" && cycle.on_time !== null && (
           <span
-            className={`inline-flex items-center gap-1 text-[11px] font-semibold ${cycle.on_time ? "text-[#12825E]" : "text-[#C2410C]"}`}
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold ${cycle.on_time ? "text-[#0E7A57] dark:text-emerald-300" : "text-[#C2410C] dark:text-orange-300"}`}
           >
             {cycle.on_time ? (
               <CheckCircle2 className="h-3 w-3" />
@@ -533,7 +552,7 @@ function CycleCard({
         </div>
       )}
       {cycle.correction_requested_at && (
-        <div className="text-[11px] text-[#B45309] flex items-start gap-1">
+        <div className="text-[11px] text-[#B45309] dark:text-amber-300 flex items-start gap-1">
           <Send className="h-3 w-3 mt-0.5" />
           Corrected file requested {fmtDateTime(cycle.correction_requested_at)} by{" "}
           {cycle.correction_requested_by}
@@ -541,7 +560,7 @@ function CycleCard({
         </div>
       )}
       {items.length === 0 ? (
-        <div className="text-[11px] text-[#7B8798] flex items-center gap-1">
+        <div className="text-[11px] text-[#5B6878] dark:text-slate-400 flex items-center gap-1">
           <CalendarClock className="h-3 w-3" /> Nothing received for this cycle yet.
         </div>
       ) : (
@@ -772,7 +791,7 @@ export function RequirementForm({
               onClick={() => setKind(k)}
               className={`h-8 px-3 rounded-lg text-xs font-semibold border cursor-pointer disabled:cursor-not-allowed ${
                 kind === k
-                  ? "bg-[#168FA8] text-white border-[#168FA8]"
+                  ? "bg-[#0F6F83] text-white border-[#168FA8]"
                   : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -866,7 +885,7 @@ export function RequirementForm({
         />
       </Field>
       {meta.data && (
-        <p className="text-[11px] text-[#7B8798] flex items-start gap-1">
+        <p className="text-[11px] text-[#5B6878] dark:text-slate-400 flex items-start gap-1">
           <FileText className="h-3 w-3 mt-0.5 shrink-0" />
           Reminders go to Compliance users and the participant's primary contact{" "}
           {meta.data.reminder_days_before.join(", ")} day(s) before each deadline (Settings →

@@ -129,7 +129,7 @@ function Compliance() {
             </TabButton>
           ))}
           {!canManage && (
-            <span className="ml-auto text-[11px] text-[#7B8798]">
+            <span className="ml-auto text-[11px] text-[#5B6878] dark:text-slate-400">
               View only · Compliance manages the register, reviews and incidents
             </span>
           )}

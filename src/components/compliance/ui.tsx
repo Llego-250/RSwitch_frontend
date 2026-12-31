@@ -48,7 +48,7 @@ export function SeverityPill({ severity }: { severity: Severity }) {
 }
 
 export const thCls =
-  "px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] whitespace-nowrap";
+  "px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 whitespace-nowrap";
 export const tdCls = "px-4 py-3 align-top text-xs text-[#172033] dark:text-slate-200";
 export const selectCls =
   "h-9 px-3 rounded-xl bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-xs text-[#172033] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#168FA8]/40";
@@ -92,10 +92,10 @@ export function SmallButton({
   const tones = {
     default:
       "bg-white dark:bg-slate-800 text-[#172033] dark:text-slate-100 border-[#DCE3E8] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700",
-    primary: "bg-[#168FA8] text-white border-[#168FA8] hover:bg-[#0F6F83]",
+    primary: "bg-[#0F6F83] text-white border-[#168FA8] hover:bg-[#0B5A6B]",
     danger:
-      "bg-white dark:bg-slate-800 text-[#DC3154] border-[#DC3154]/40 hover:bg-[#FDECEF] dark:hover:bg-red-950/40",
-    success: "bg-[#16A979] text-white border-[#16A979] hover:bg-[#12825E]",
+      "bg-white dark:bg-slate-800 text-[#B4233F] dark:text-rose-300 border-[#DC3154]/40 hover:bg-[#FDECEF] dark:hover:bg-red-950/40",
+    success: "bg-[#0E7A57] text-white border-[#16A979] hover:bg-[#12825E]",
   };
   return (
     <button
@@ -122,7 +122,8 @@ export function IssueReport({
   tone: "error" | "warning";
 }) {
   if (!issues || issues.length === 0) return null;
-  const colour = tone === "error" ? "text-[#DC3154]" : "text-[#B45309]";
+  const colour =
+    tone === "error" ? "text-[#B4233F] dark:text-rose-300" : "text-[#B45309] dark:text-amber-300";
   return (
     <div className="rounded-xl border border-[#DCE3E8] dark:border-slate-700 overflow-hidden">
       <div
@@ -138,7 +139,7 @@ export function IssueReport({
               <tr key={n} className="border-t border-[#EEF2F5] dark:border-slate-800">
                 <td className="px-3 py-1 whitespace-nowrap text-[#526174]">{issueWhere(i)}</td>
                 <td className="px-3 py-1 font-mono">{i.column}</td>
-                <td className="px-3 py-1 text-[#7B8798]">{i.rule}</td>
+                <td className="px-3 py-1 text-[#5B6878] dark:text-slate-400">{i.rule}</td>
                 <td className="px-3 py-1">{i.description}</td>
               </tr>
             ))}
@@ -189,7 +190,7 @@ export function VersionTimeline({ items }: { items: CycleItem[] }) {
         <li key={item.ref} className="relative">
           <span
             aria-hidden="true"
-            className="absolute -left-[22px] top-1 h-2.5 w-2.5 rounded-full bg-[#168FA8]"
+            className="absolute -left-[22px] top-1 h-2.5 w-2.5 rounded-full bg-[#0F6F83]"
           />
           <div className="mb-1 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300">
             {item.kind === "document" ? "Version" : "Attempt"} {index + 1}
@@ -254,7 +255,7 @@ export function ItemSummary({ item, compact }: { item: CycleItem; compact?: bool
         <div>
           <button
             onClick={() => setOpen(!open)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#168FA8] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 cursor-pointer"
           >
             {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
             <FileWarning className="h-3 w-3" /> Validation report
@@ -299,7 +300,7 @@ export function TabButton({
       onClick={onClick}
       className={`h-8 px-4 rounded-xl text-xs font-sans font-semibold border cursor-pointer inline-flex items-center gap-1.5 ${
         active
-          ? "bg-[#168FA8] text-white border-[#168FA8]"
+          ? "bg-[#0F6F83] text-white border-[#168FA8]"
           : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
       }`}
     >
@@ -308,7 +309,7 @@ export function TabButton({
         <span
           className={`min-w-5 h-5 px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center ${
             active
-              ? "bg-white/25 text-white"
+              ? "bg-black/25 text-white"
               : alert
                 ? "bg-[#DC3154] text-white"
                 : "bg-slate-200 text-[#526174] dark:bg-slate-700 dark:text-slate-200"

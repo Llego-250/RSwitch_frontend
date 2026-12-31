@@ -146,7 +146,7 @@ export function CalendarPanel({
       />
       <SectionCard
         title={
-          <span className="flex items-center gap-2 text-[#DC3154]">
+          <span className="flex items-center gap-2 text-[#B4233F] dark:text-rose-300">
             <AlertTriangle className="h-4 w-4" /> Overdue ({overdue.length})
           </span>
         }
@@ -164,7 +164,7 @@ export function CalendarPanel({
                   onClick={() => onOpen(d.requirement_id)}
                   className="w-full text-left px-6 py-2.5 flex flex-wrap items-center gap-3 bg-[#FDECEF]/70 dark:bg-red-950/30 hover:bg-[#FDECEF] cursor-pointer"
                 >
-                  <span className="text-xs font-bold text-[#DC3154] w-28">
+                  <span className="text-xs font-bold text-[#B4233F] dark:text-rose-300 w-28">
                     {fmtDay(d.due_date)}
                   </span>
                   <span className="text-xs font-semibold text-[#172033] dark:text-slate-100">
@@ -173,13 +173,15 @@ export function CalendarPanel({
                   <span className="text-xs text-[#526174] dark:text-slate-300">
                     {d.requirement_name} · {d.period}
                   </span>
-                  <span className="ml-auto text-[11px] font-semibold text-[#DC3154]">
+                  <span className="ml-auto text-[11px] font-semibold text-[#B4233F] dark:text-rose-300">
                     {dueText(d.days_until_due, true)}
                   </span>
                   {d.stage !== "Pending" && (
-                    <span className="text-[11px] text-[#7B8798]">latest: {d.stage}</span>
+                    <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                      latest: {d.stage}
+                    </span>
                   )}
-                  <ChevronRight className="h-3.5 w-3.5 text-[#DC3154]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-[#B4233F] dark:text-rose-300" />
                 </button>
               </li>
             ))}
@@ -207,7 +209,7 @@ export function CalendarPanel({
           <SectionCard
             title={
               <span className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-[#168FA8]" />
+                <CalendarDays className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" />
                 {selected ? fmtDay(selected) : "Next 90 days"}
               </span>
             }
@@ -242,7 +244,7 @@ export function CalendarPanel({
                         <span className="ml-auto">
                           {d.projected ? (
                             <span
-                              className="text-[11px] text-[#7B8798]"
+                              className="text-[11px] text-[#5B6878] dark:text-slate-400"
                               title="Opens once the cycle before is approved"
                             >
                               Scheduled
@@ -252,7 +254,7 @@ export function CalendarPanel({
                           )}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#7B8798] pl-[5.5rem]">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400 pl-[5.5rem]">
                         {d.requirement_name} · {d.period} · {dueText(d.days_until_due)}
                       </div>
                     </button>
@@ -322,7 +324,7 @@ function MonthGrid({
       title={month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
       noPad
     >
-      <div className="grid grid-cols-7 text-[10px] font-semibold uppercase text-[#7B8798] border-b border-[#EEF2F5] dark:border-slate-800">
+      <div className="grid grid-cols-7 text-[10px] font-semibold uppercase text-[#5B6878] dark:text-slate-400 border-b border-[#EEF2F5] dark:border-slate-800">
         {WEEKDAYS.map((d) => (
           <div key={d} className="px-2 py-1.5">
             {d}
@@ -353,7 +355,7 @@ function MonthGrid({
               <div
                 className={`text-[11px] font-semibold mb-0.5 ${
                   isToday
-                    ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#168FA8] text-white"
+                    ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0F6F83] text-white"
                     : "text-[#526174]"
                 }`}
               >
@@ -374,7 +376,7 @@ function MonthGrid({
                   </button>
                 ))}
                 {items.length > 3 && (
-                  <div className="text-[10px] font-semibold text-[#168FA8] px-1">
+                  <div className="text-[10px] font-semibold text-[#0F6F83] dark:text-cyan-300 px-1">
                     +{items.length - 3} more
                   </div>
                 )}

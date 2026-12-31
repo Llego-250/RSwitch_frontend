@@ -48,10 +48,10 @@ export function OwnerCell({ owner }: { owner: GovActionItem["owner"] }) {
   const Icon = owner.type === "institution" ? Building2 : User;
   return (
     <div className="flex items-start gap-1.5 min-w-0">
-      <Icon className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#7B8798]" />
+      <Icon className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#5B6878] dark:text-slate-400" />
       <div className="min-w-0">
         <div className="font-medium text-[#172033] dark:text-slate-100 truncate">{owner.name}</div>
-        <div className="text-[11px] text-[#7B8798] truncate">
+        <div className="text-[11px] text-[#5B6878] dark:text-slate-400 truncate">
           {owner.type === "institution"
             ? `Institution · ${owner.email || "no contact email"}`
             : owner.type === "user"
@@ -67,10 +67,18 @@ export function DueCell({ item }: { item: GovActionItem }) {
   const late = item.status === "Overdue";
   return (
     <div>
-      <div className={late ? "font-semibold text-[#DC3154]" : "text-[#172033] dark:text-slate-200"}>
+      <div
+        className={
+          late
+            ? "font-semibold text-[#B4233F] dark:text-rose-300"
+            : "text-[#172033] dark:text-slate-200"
+        }
+      >
         {fmtDay(item.due_date)}
       </div>
-      <div className={`text-[11px] ${late ? "text-[#DC3154]" : "text-[#7B8798]"}`}>
+      <div
+        className={`text-[11px] ${late ? "text-[#B4233F] dark:text-rose-300" : "text-[#5B6878] dark:text-slate-400"}`}
+      >
         {dueLabel(item)}
       </div>
     </div>
@@ -110,7 +118,7 @@ export function ActionStatusControl({ item }: { item: GovActionItem }) {
         )}
         {item.status !== "Completed" ? (
           <button
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#16A979] hover:underline cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7A57] dark:text-emerald-300 hover:underline cursor-pointer disabled:opacity-50"
             disabled={update.isPending}
             onClick={() => update.mutate("Completed")}
           >
@@ -128,7 +136,7 @@ export function ActionStatusControl({ item }: { item: GovActionItem }) {
           </button>
         )}
       </div>
-      {error && <span className="text-[11px] text-[#DC3154]">{error}</span>}
+      {error && <span className="text-[11px] text-[#B4233F] dark:text-rose-300">{error}</span>}
     </div>
   );
 }
@@ -289,7 +297,7 @@ export function ActionItemForm({
               }}
               className={`h-8 px-3 rounded-lg text-xs font-semibold border cursor-pointer ${
                 ownerType === t
-                  ? "bg-[#168FA8] text-white border-[#168FA8]"
+                  ? "bg-[#0F6F83] text-white border-[#168FA8]"
                   : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -376,7 +384,7 @@ export function ActionItemsPanel({
     <SectionCard
       title={
         <>
-          <ClipboardList className="h-5 w-5 text-[#168FA8]" /> Action items
+          <ClipboardList className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Action items
         </>
       }
       action={
@@ -395,7 +403,7 @@ export function ActionItemsPanel({
             onClick={() => setStatus(s)}
             className={`h-7 px-3 rounded-lg text-xs font-medium border cursor-pointer ${
               status === s
-                ? "bg-[#168FA8] text-white font-semibold border-[#168FA8]"
+                ? "bg-[#0F6F83] text-white font-semibold border-[#168FA8]"
                 : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
             }`}
           >
@@ -460,12 +468,12 @@ export function ActionItemsPanel({
                       {i.description}
                     </div>
                     {i.meeting_title && (
-                      <div className="text-[11px] text-[#7B8798] mt-0.5">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-0.5">
                         From: {i.meeting_title}
                       </div>
                     )}
                     {i.status === "Completed" && i.completed_at && (
-                      <div className="text-[11px] text-[#16A979] mt-0.5">
+                      <div className="text-[11px] text-[#0E7A57] dark:text-emerald-300 mt-0.5">
                         Completed {fmtDate(i.completed_at)}
                         {i.completed_by ? ` by ${i.completed_by}` : ""}
                       </div>

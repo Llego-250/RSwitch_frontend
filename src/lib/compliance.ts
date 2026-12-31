@@ -527,7 +527,7 @@ export const STATUS_STYLE: Record<string, string> = {
   "Under Review":
     "bg-[#E7F5F8] text-[#0F6F83] border-[#168FA8]/30 dark:bg-cyan-950/40 dark:text-cyan-300",
   Approved:
-    "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
+    "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
   "Validation Failed":
     "bg-[#FFF1E7] text-[#C2410C] border-[#EA580C]/30 dark:bg-orange-950/40 dark:text-orange-300",
   Rejected:
@@ -535,19 +535,19 @@ export const STATUS_STYLE: Record<string, string> = {
   "Pending Correction":
     "bg-[#FFF3DF] text-[#B45309] border-[#D97706]/30 dark:bg-amber-950/40 dark:text-amber-300",
   // REQ-COMP-005: overdue in red.
-  Overdue: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
+  Overdue: "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
   // Incident statuses (§9.4)
-  Open: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30 dark:bg-red-950/40 dark:text-red-300",
+  Open: "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/30 dark:bg-red-950/40 dark:text-red-300",
   "Under Investigation":
     "bg-[#FFF3DF] text-[#B45309] border-[#D97706]/30 dark:bg-amber-950/40 dark:text-amber-300",
   "Remediation In Progress":
     "bg-[#E7F5F8] text-[#0F6F83] border-[#168FA8]/30 dark:bg-cyan-950/40 dark:text-cyan-300",
   Resolved:
-    "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
+    "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
   Closed:
     "bg-slate-100 text-[#526174] border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600",
   Completed:
-    "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
+    "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
   // Document expiry
   "On File":
     "bg-[#E8F7F1] text-[#065F46] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
@@ -559,7 +559,7 @@ export const STATUS_STYLE: Record<string, string> = {
 
 export const SEVERITY_STYLE: Record<Severity, string> = {
   Critical: "bg-[#DC3154] text-white border-[#DC3154]",
-  High: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30 dark:bg-red-950/40 dark:text-red-300",
+  High: "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/30 dark:bg-red-950/40 dark:text-red-300",
   Medium:
     "bg-[#FFF3DF] text-[#B45309] border-[#D97706]/30 dark:bg-amber-950/40 dark:text-amber-300",
   Low: "bg-slate-100 text-[#526174] border-slate-300 dark:bg-slate-800 dark:text-slate-300",

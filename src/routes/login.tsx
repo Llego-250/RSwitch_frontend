@@ -163,7 +163,7 @@ function Login() {
     setUseRecovery(false);
   };
 
-  const linkButton = "text-xs font-medium text-[var(--primary-500)] hover:underline";
+  const linkButton = "text-xs font-medium text-[var(--primary-700)] hover:underline";
 
   return (
     <AuthLayout>
@@ -271,7 +271,7 @@ function Login() {
           }}
           noValidate
         >
-          <Shield size={48} strokeWidth={1.5} className="mb-4 text-[var(--primary-500)]" />
+          <Shield size={48} strokeWidth={1.5} className="mb-4 text-[var(--primary-700)]" />
           <h2 className="mb-2 text-lg font-semibold tracking-tight text-[var(--neutral-900)]">
             Two-Factor Authentication
           </h2>
@@ -350,7 +350,7 @@ function Login() {
           <div className="mt-3.5 text-center">
             <button
               type="button"
-              className="text-[13px] font-medium text-[var(--neutral-500)] hover:text-[var(--primary-500)] hover:underline"
+              className="text-[13px] font-medium text-[var(--neutral-500)] hover:text-[var(--primary-700)] hover:underline"
               onClick={() => {
                 setUseRecovery((v) => !v);
                 setErrorMsg(null);
@@ -420,7 +420,7 @@ function Login() {
 
       {step === "forgot-sent" && (
         <div>
-          <MailCheck size={44} strokeWidth={1.5} className="mb-4 text-[var(--primary-500)]" />
+          <MailCheck size={44} strokeWidth={1.5} className="mb-4 text-[var(--primary-700)]" />
           <div className="mb-2 text-lg font-semibold text-[var(--neutral-900)]">
             Check your email
           </div>

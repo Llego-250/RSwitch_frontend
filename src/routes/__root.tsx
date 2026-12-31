@@ -31,7 +31,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="rounded-xl bg-[#168FA8] hover:bg-[#0F6F83] px-4 py-2 text-sm font-semibold text-white"
+            className="rounded-xl bg-[#0F6F83] hover:bg-[#0B5A6B] px-4 py-2 text-sm font-semibold text-white"
           >
             Try again
           </button>

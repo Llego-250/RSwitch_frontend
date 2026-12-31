@@ -40,10 +40,10 @@ function ActionList({ items, empty }: { items: OutstandingAction[]; empty: strin
             </a>
             <Pill className={STATUS_STYLE[a.status] ?? STATUS_STYLE.Pending}>{a.status}</Pill>
           </div>
-          <div className="text-[11px] text-[#7B8798] mt-0.5">
+          <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-0.5">
             {KIND_LABEL[a.kind]} · {a.ref} · {a.owner}
             {a.due_date && (
-              <span className={a.overdue ? "text-[#DC3154] font-semibold" : ""}>
+              <span className={a.overdue ? "text-[#B4233F] dark:text-rose-300 font-semibold" : ""}>
                 {" "}
                 · due {fmtDay(a.due_date)} ({dueText(a.days_until_due ?? 0, a.overdue)})
               </span>
@@ -63,7 +63,7 @@ export function OutstandingActionsCard({ actions }: { actions: OutstandingAction
     <SectionCard
       title={
         <>
-          <ListChecks className="h-5 w-5 text-[#168FA8]" /> Outstanding actions
+          <ListChecks className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Outstanding actions
         </>
       }
       action={
@@ -75,13 +75,13 @@ export function OutstandingActionsCard({ actions }: { actions: OutstandingAction
     >
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div>
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] mb-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-2">
             Assigned to RSwitch ({rswitch.length})
           </h3>
           <ActionList items={rswitch} empty="Nothing pending on RSwitch's side." />
         </div>
         <div>
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] mb-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-2">
             Assigned to the institution ({institution.length})
           </h3>
           <ActionList items={institution} empty="Nothing pending on the institution's side." />

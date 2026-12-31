@@ -54,9 +54,9 @@ export function KpiCard({
           <span
             className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
               isGood
-                ? "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30"
+                ? "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30"
                 : isBad
-                  ? "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30"
+                  ? "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/30"
                   : "bg-slate-100 text-[#526174] border-slate-300"
             }`}
           >
@@ -69,7 +69,7 @@ export function KpiCard({
           </span>
         ) : (
           <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-            <Info className="h-3.5 w-3.5 text-[#7B8798]" />
+            <Info className="h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
           </div>
         )}
       </div>

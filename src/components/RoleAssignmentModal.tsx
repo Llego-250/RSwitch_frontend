@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Shield, Check, X, Lock } from "lucide-react";
+import { Dialog } from "@/components/Dialog";
 import { ROLES, type Role } from "@/lib/roles";
 import type { BackendRole } from "@/lib/types";
 import { errorMessage } from "@/lib/api";
@@ -52,15 +53,14 @@ export const RoleAssignmentModal: React.FC<RoleAssignmentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="role-modal-title"
+      <Dialog
+        labelledBy="role-modal-title"
+        onClose={onClose}
         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-neutral-200"
       >
         <div className="flex items-center justify-between border-b border-neutral-100 pb-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#E7F5F8] text-[#168FA8]">
+            <div className="p-2 rounded-xl bg-[#E7F5F8] text-[#0F6F83]">
               <Shield className="h-5 w-5" />
             </div>
             <div>
@@ -108,7 +108,7 @@ export const RoleAssignmentModal: React.FC<RoleAssignmentModalProps> = ({
                   <p className="text-xs text-neutral-500">{r.description}</p>
                 </div>
                 {isSelected && (
-                  <div className="p-1 bg-[#168FA8] text-white rounded-full mt-0.5">
+                  <div className="p-1 bg-[#0F6F83] text-white rounded-full mt-0.5">
                     <Check className="h-3.5 w-3.5" />
                   </div>
                 )}
@@ -133,12 +133,12 @@ export const RoleAssignmentModal: React.FC<RoleAssignmentModalProps> = ({
           <Button
             onClick={handleSave}
             disabled={busy || selectedRole === user.role}
-            className="bg-[#168FA8] hover:bg-[#0F6F83] text-white"
+            className="bg-[#0F6F83] hover:bg-[#0B5A6B] text-white"
           >
             {busy ? "Saving…" : "Save role"}
           </Button>
         </div>
-      </div>
+      </Dialog>
     </div>
   );
 };

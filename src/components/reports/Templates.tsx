@@ -79,7 +79,7 @@ export function Templates({
                 <tr key={t.id}>
                   <td className={tdCls}>
                     <div className="font-semibold">{t.name}</div>
-                    <div className="text-[10.5px] text-[#7B8798]">
+                    <div className="text-[10.5px] text-[#5B6878] dark:text-slate-400">
                       {t.shared ? "Shared" : "Private"} · {t.format.toUpperCase()} · saved{" "}
                       {fmtDate(t.created_at)}
                     </div>

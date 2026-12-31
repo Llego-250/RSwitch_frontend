@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Dialog } from "@/components/Dialog";
 import { AppShell, PrimaryButton, SecondaryButton, SectionCard } from "@/components/AppShell";
 import { AuditLogTable } from "@/components/AuditLogTable";
 import { RoleAssignmentModal, BACKEND_ROLE } from "@/components/RoleAssignmentModal";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/users")({
 
 const STATUS_STYLE: Record<UserStatus, string> = {
   Active: "bg-emerald-100 text-emerald-700",
-  Invited: "bg-[#E7F5F8] text-[#168FA8]",
+  Invited: "bg-[#E7F5F8] text-[#0F6F83]",
   Inactive: "bg-slate-200 text-slate-600",
 };
 
@@ -159,7 +160,7 @@ function Users() {
               onClick={() => setActiveTab(tab)}
               className={`h-8 px-4 rounded-xl text-xs font-sans font-semibold border cursor-pointer ${
                 activeTab === tab
-                  ? "bg-[#168FA8] text-white border-[#168FA8]"
+                  ? "bg-[#0F6F83] text-white border-[#168FA8]"
                   : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -196,7 +197,7 @@ function Users() {
         <SectionCard title="User accounts" noPad>
           <div className="p-3 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
             <div className="relative max-w-xs w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
               <input
                 type="search"
                 aria-label="Search users"
@@ -245,7 +246,10 @@ function Users() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {usersQuery.isLoading && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
+                    <td
+                      colSpan={8}
+                      className="px-4 py-6 text-center text-slate-600 dark:text-slate-400"
+                    >
                       Loading…
                     </td>
                   </tr>
@@ -259,7 +263,10 @@ function Users() {
                 )}
                 {!usersQuery.isLoading && !usersQuery.error && filteredUsers.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
+                    <td
+                      colSpan={8}
+                      className="px-4 py-6 text-center text-slate-600 dark:text-slate-400"
+                    >
                       {users.length ? "No users match these filters." : "No user accounts yet."}
                     </td>
                   </tr>
@@ -274,7 +281,9 @@ function Users() {
                       <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
                         {u.full_name || "—"}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[#168FA8]">{u.email}</td>
+                      <td className="px-4 py-3 font-mono text-[#0F6F83] dark:text-cyan-300">
+                        {u.email}
+                      </td>
                       <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         {u.role}
                       </td>
@@ -299,7 +308,7 @@ function Users() {
                         {u.mfa_enabled ? (
                           <span className="text-emerald-600 font-bold">Enabled</span>
                         ) : (
-                          <span className="text-slate-400">Not set up</span>
+                          <span className="text-slate-600 dark:text-slate-400">Not set up</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -320,12 +329,14 @@ function Users() {
                       </td>
                       <td className="px-4 py-3">
                         {self ? (
-                          <span className="text-[11px] text-slate-400">You</span>
+                          <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                            You
+                          </span>
                         ) : (
                           <div className="flex flex-wrap gap-x-3 gap-y-1">
                             {u.status !== "Inactive" && (
                               <button
-                                className={`${linkBtn} text-[#168FA8]`}
+                                className={`${linkBtn} text-[#0F6F83] dark:text-cyan-300`}
                                 onClick={() => setRoleTarget(u)}
                               >
                                 Change role
@@ -333,7 +344,7 @@ function Users() {
                             )}
                             {u.status === "Invited" && (
                               <button
-                                className={`${linkBtn} text-[#168FA8]`}
+                                className={`${linkBtn} text-[#0F6F83] dark:text-cyan-300`}
                                 onClick={() =>
                                   act(
                                     api.post(`/users/${u.id}/resend-invite`),
@@ -346,7 +357,7 @@ function Users() {
                             )}
                             {u.status === "Active" && (
                               <button
-                                className={`${linkBtn} text-[#168FA8]`}
+                                className={`${linkBtn} text-[#0F6F83] dark:text-cyan-300`}
                                 title="Emails the user a single-use link to choose a new password"
                                 onClick={() =>
                                   act(
@@ -446,33 +457,35 @@ function Users() {
 
       {confirm && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div
+          <Dialog
             role="alertdialog"
-            aria-modal="true"
+            labelledBy="confirm-title"
+            onClose={() => setConfirm(null)}
             className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4"
           >
-            <h2 className="font-bold text-base text-slate-900 dark:text-white">{confirm.title}</h2>
+            <h2 id="confirm-title" className="font-bold text-base text-slate-900 dark:text-white">
+              {confirm.title}
+            </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">{confirm.body}</p>
             <div className="flex justify-end gap-2">
               <SecondaryButton onClick={() => setConfirm(null)}>Keep as is</SecondaryButton>
               <button
                 onClick={runConfirm}
                 disabled={confirmBusy}
-                className={`h-10 px-4 rounded-xl text-sm font-semibold text-white disabled:opacity-50 ${confirm.danger ? "bg-red-600 hover:bg-red-700" : "bg-[#168FA8] hover:bg-[#0F6F83]"}`}
+                className={`h-10 px-4 rounded-xl text-sm font-semibold text-white disabled:opacity-50 ${confirm.danger ? "bg-red-600 hover:bg-red-700" : "bg-[#0F6F83] hover:bg-[#0B5A6B]"}`}
               >
                 {confirmBusy ? "Working…" : confirm.action}
               </button>
             </div>
-          </div>
+          </Dialog>
         </div>
       )}
 
       {showInvite && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="invite-title"
+          <Dialog
+            labelledBy="invite-title"
+            onClose={() => setShowInvite(false)}
             className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
@@ -482,7 +495,7 @@ function Users() {
               <button
                 onClick={() => setShowInvite(false)}
                 aria-label="Close"
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -588,7 +601,7 @@ function Users() {
                 </PrimaryButton>
               )}
             </div>
-          </div>
+          </Dialog>
         </div>
       )}
     </AppShell>

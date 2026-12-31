@@ -56,7 +56,7 @@ export function PipelineSettingsSection({ canEdit }: { canEdit: boolean }) {
 
   return (
     <SectionCard title="Pipelines">
-      {settings.isLoading && <p className="text-xs text-slate-400">Loading…</p>}
+      {settings.isLoading && <p className="text-xs text-slate-600 dark:text-slate-400">Loading…</p>}
       {settings.error && <p className="text-xs text-red-600">{errorMessage(settings.error)}</p>}
       {form && (
         <div className="space-y-4">

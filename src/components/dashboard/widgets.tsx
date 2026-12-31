@@ -79,7 +79,7 @@ export function OverdueSubmissions({ data }: { data: CountList<OverdueItem> }) {
                   {i.requirement_name} · {i.period}
                 </span>
               </span>
-              <span className="text-[#DC3154] font-semibold whitespace-nowrap">
+              <span className="text-[#B4233F] dark:text-rose-300 font-semibold whitespace-nowrap">
                 {plural(i.days_overdue, "day")} overdue
               </span>
             </li>
@@ -115,7 +115,7 @@ export function UpcomingDeadlines({ data }: { data: CountList<DeadlineItem> }) {
               </span>
               <span className="flex flex-col items-end gap-1 shrink-0">
                 <StatusPill status={d.status} />
-                <span className="text-[10.5px] text-[#7B8798]">
+                <span className="text-[10.5px] text-[#5B6878] dark:text-slate-400">
                   {d.days_until_due === 0
                     ? "due today"
                     : d.days_until_due > 0
@@ -217,7 +217,7 @@ export function OverdueActionItems({ data }: { data: ActionItemsData }) {
                     {i.kind} · {i.owner || "No owner"}
                   </span>
                 </span>
-                <span className="text-[#DC3154] font-semibold whitespace-nowrap">
+                <span className="text-[#B4233F] dark:text-rose-300 font-semibold whitespace-nowrap">
                   {i.days_overdue}d overdue
                 </span>
               </button>
@@ -245,7 +245,10 @@ export function RecentActivity({ data }: { data: ActivityData }) {
       {data.items.map((e, n) => (
         <li key={n}>
           <button className={linkRowCls} disabled={!canOpen(e.link)} onClick={() => open(e.link)}>
-            <span className="w-20 shrink-0 text-[#7B8798] tabular-nums" title={fmtDateTime(e.at)}>
+            <span
+              className="w-20 shrink-0 text-[#5B6878] dark:text-slate-400 tabular-nums"
+              title={fmtDateTime(e.at)}
+            >
               {timeAgo(e.at)}
             </span>
             <span className="flex-1 min-w-0">
@@ -257,7 +260,7 @@ export function RecentActivity({ data }: { data: ActivityData }) {
               </span>
             </span>
             {e.status === "FAILED" || e.status === "WARNING" ? (
-              <span className="text-[10.5px] font-semibold text-[#B45309]">
+              <span className="text-[10.5px] font-semibold text-[#B45309] dark:text-amber-300">
                 {e.status.toLowerCase()}
               </span>
             ) : null}
@@ -367,7 +370,9 @@ export function InclusionSnapshot({ data }: { data: InclusionSnapshotData }) {
                 {m.available ? (
                   formatMetric(m.value, m.unit, true)
                 ) : (
-                  <span className="text-[11px] font-medium text-[#7B8798]">{m.status}</span>
+                  <span className="text-[11px] font-medium text-[#5B6878] dark:text-slate-400">
+                    {m.status}
+                  </span>
                 )}
               </div>
             </div>
@@ -405,7 +410,7 @@ export function RiskOverview({ data }: { data: RiskData }) {
       />
       {data.riskiest.length > 0 && (
         <div className="mt-3">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7B8798] mb-1">
+          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-1">
             Highest scores
           </div>
           <ul>
@@ -443,7 +448,7 @@ export function RecentReports({ data }: { data: { period_label: string; items: R
     <ul>
       {data.items.map((r) => (
         <li key={r.id} className={rowCls}>
-          <FileText className="h-4 w-4 text-[#168FA8] shrink-0 mt-0.5" />
+          <FileText className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300 shrink-0 mt-0.5" />
           <span className="flex-1 min-w-0">
             <span className="block font-semibold text-[#172033] dark:text-slate-100 truncate">
               {r.name}
@@ -456,13 +461,13 @@ export function RecentReports({ data }: { data: { period_label: string; items: R
           {r.status === "Completed" ? (
             <button
               onClick={() => downloadRun(r)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               {r.format.toUpperCase()}
             </button>
           ) : (
-            <span className="text-[11px] text-[#7B8798]">{r.status}</span>
+            <span className="text-[11px] text-[#5B6878] dark:text-slate-400">{r.status}</span>
           )}
         </li>
       ))}
@@ -477,7 +482,7 @@ export function ComplianceOverview({ data }: { data: RateData }) {
       <ComplianceRate data={data} />
       {statuses.length > 0 && (
         <div className="mt-3">
-          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7B8798] mb-1.5">
+          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-1.5">
             Current obligations by status
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -519,7 +524,7 @@ export function FailedIntegrations({ data }: { data: FailedIntegrationsData }) {
       {data.items.map((i) => (
         <li key={i.integration_id}>
           <button className={linkRowCls} disabled={!canOpen(i.link)} onClick={() => open(i.link)}>
-            <AlertTriangle className="h-4 w-4 text-[#DC3154] shrink-0 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 text-[#B4233F] dark:text-rose-300 shrink-0 mt-0.5" />
             <span className="flex-1 min-w-0">
               <span className="block font-semibold text-[#172033] dark:text-slate-100 truncate">
                 {i.participant_name} · {i.source_name}
@@ -527,7 +532,7 @@ export function FailedIntegrations({ data }: { data: FailedIntegrationsData }) {
               <span className="block text-[#526174] dark:text-slate-400 line-clamp-2">
                 {i.note || "No reason recorded."}
               </span>
-              <span className="block text-[#7B8798]">
+              <span className="block text-[#5B6878] dark:text-slate-400">
                 Failed since {timeAgo(i.since)} · last success {timeAgo(i.last_success_at)}
               </span>
             </span>
@@ -563,7 +568,7 @@ export function DataFreshness({ data }: { data: FreshnessData }) {
                 {timeAgo(i.last_sync_at)}
               </span>
               {i.stale && (
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#B45309]">
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#B45309] dark:text-amber-300">
                   <Clock className="h-3 w-3" />
                   stale (expected every {i.expected_days}d)
                 </span>
@@ -623,7 +628,7 @@ export function PendingMappings({ data }: { data: MappingsData }) {
                 disabled={!canOpen(m.link)}
                 onClick={() => open(m.link)}
               >
-                <span className="font-mono text-[11px] font-semibold text-[#168FA8] w-16 shrink-0">
+                <span className="font-mono text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 w-16 shrink-0">
                   {m.code}
                 </span>
                 <span className="flex-1 min-w-0">
@@ -651,7 +656,9 @@ export function RecentPipelineRuns({ data }: { data: PipelineRunsData }) {
     <ul>
       {data.items.map((j) => (
         <li key={j.id} className={rowCls}>
-          <span className="font-mono text-[11px] text-[#7B8798] w-14 shrink-0">JOB-{j.id}</span>
+          <span className="font-mono text-[11px] text-[#5B6878] dark:text-slate-400 w-14 shrink-0">
+            JOB-{j.id}
+          </span>
           <span className="flex-1 min-w-0">
             <span className="block font-semibold text-[#172033] dark:text-slate-100 truncate">
               {j.participant_name} · {j.source_name ?? j.trigger}

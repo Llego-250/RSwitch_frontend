@@ -59,7 +59,7 @@ function NotificationHistory() {
                 onClick={() => setStatus(s)}
                 className={`h-7 px-3 rounded-lg text-xs font-semibold capitalize ${
                   status === s
-                    ? "bg-white dark:bg-slate-700 text-[#168FA8] shadow-xs"
+                    ? "bg-white dark:bg-slate-700 text-[#0F6F83] dark:text-cyan-300 shadow-xs"
                     : "text-slate-500"
                 }`}
               >
@@ -79,7 +79,7 @@ function NotificationHistory() {
             <option value="info">Info</option>
           </select>
           <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
             <input
               type="search"
               aria-label="Search notifications"
@@ -100,15 +100,15 @@ function NotificationHistory() {
       <SectionCard
         title={
           <>
-            <Bell className="h-4 w-4 text-[#168FA8]" /> History
+            <Bell className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> History
           </>
         }
         noPad
       >
         {history.isLoading ? (
-          <div className="p-8 text-center text-sm text-slate-400">Loading…</div>
+          <div className="p-8 text-center text-sm text-slate-600 dark:text-slate-400">Loading…</div>
         ) : rows.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">
+          <div className="p-8 text-center text-sm text-slate-600 dark:text-slate-400">
             {status === "all" && !severity && !search
               ? "You haven't received any notifications in the last 90 days."
               : "No notifications match these filters."}
@@ -142,13 +142,13 @@ function NotificationHistory() {
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{n.message}</p>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
                     {new Date(n.created_at + "Z").toLocaleString()}
                   </p>
                 </div>
                 <button
                   onClick={() => setRead(n, !n.read)}
-                  className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[#168FA8] hover:underline"
+                  className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
                   title={n.read ? "Mark as unread" : "Mark as read"}
                 >
                   {n.read ? <Mail className="h-3.5 w-3.5" /> : <MailOpen className="h-3.5 w-3.5" />}

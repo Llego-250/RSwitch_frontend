@@ -39,7 +39,10 @@ export function ExportAuditPackButton({ participantId }: { participantId: number
         {exporting.isPending ? "Preparing…" : "Export audit pack"}
       </PrimaryButton>
       {exporting.error && (
-        <p role="alert" className="max-w-56 text-[11px] font-medium text-[#991B1B]">
+        <p
+          role="alert"
+          className="max-w-56 text-[11px] font-medium text-[#991B1B] dark:text-rose-300"
+        >
           {errorMessage(exporting.error)}
         </p>
       )}

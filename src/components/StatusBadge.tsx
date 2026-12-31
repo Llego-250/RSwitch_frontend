@@ -30,27 +30,27 @@ type StatusStyle = {
 
 const MAP: Record<Status, StatusStyle> = {
   healthy: {
-    cls: "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30",
+    cls: "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30",
     dotCls: "bg-[#16A979]",
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     label: "Healthy",
   },
   completed: {
-    cls: "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30",
+    cls: "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30",
     dotCls: "bg-[#16A979]",
     icon: <Check className="h-3.5 w-3.5" />,
     label: "Completed",
   },
   active: {
-    cls: "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30",
+    cls: "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30",
     dotCls: "bg-[#16A979]",
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     label: "Active",
   },
   running: {
-    cls: "bg-[#E7F5F8] text-[#168FA8] border-[#168FA8]/30",
-    dotCls: "bg-[#168FA8] animate-pulse",
-    icon: <Loader2 className="h-3.5 w-3.5 animate-spin text-[#168FA8]" />,
+    cls: "bg-[#E7F5F8] text-[#0F6F83] border-[#168FA8]/30",
+    dotCls: "bg-[#0F6F83] animate-pulse",
+    icon: <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F6F83] dark:text-cyan-300" />,
     label: "Running",
   },
   queued: {
@@ -66,7 +66,7 @@ const MAP: Record<Status, StatusStyle> = {
     label: "Warning",
   },
   failed: {
-    cls: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30",
+    cls: "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/30",
     dotCls: "bg-[#DC3154]",
     icon: <XCircle className="h-3.5 w-3.5" />,
     label: "Failed",

@@ -90,7 +90,7 @@ function Field({
       {error ? (
         <span className="block text-[11px] text-[#B4233F] dark:text-rose-300">{error}</span>
       ) : (
-        hint && <span className="block text-[11px] text-[#7B8798]">{hint}</span>
+        hint && <span className="block text-[11px] text-[#5B6878] dark:text-slate-400">{hint}</span>
       )}
     </label>
   );
@@ -115,7 +115,7 @@ export function AnomalySettingsSection({ canEdit }: { canEdit: boolean }) {
   if (settings.error) {
     return (
       <SectionCard title="AI alert thresholds & baselines">
-        <p className="text-xs text-[#B4233F]">{errorMessage(settings.error)}</p>
+        <p className="text-xs text-[#B4233F] dark:text-rose-300">{errorMessage(settings.error)}</p>
       </SectionCard>
     );
   }
@@ -224,7 +224,7 @@ export function AnomalySettingsSection({ canEdit }: { canEdit: boolean }) {
           <div className="grid grid-cols-3 gap-2">
             {(["medium", "high", "critical"] as const).map((band) => (
               <div key={band}>
-                <span className="block text-[10px] uppercase tracking-wider text-[#7B8798] mb-0.5">
+                <span className="block text-[10px] uppercase tracking-wider text-[#5B6878] dark:text-slate-400 mb-0.5">
                   {band}
                 </span>
                 <input

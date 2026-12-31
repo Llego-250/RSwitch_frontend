@@ -11,15 +11,22 @@ import { downloadRun, useReportHistory, type ReportCatalog, type ReportRun } fro
 
 function RunStatus({ run }: { run: ReportRun }) {
   if (run.status === "Completed")
-    return <span className="text-[11px] font-semibold text-[#12825E]">Completed</span>;
+    return (
+      <span className="text-[11px] font-semibold text-[#0E7A57] dark:text-emerald-300">
+        Completed
+      </span>
+    );
   if (run.status === "Failed")
     return (
-      <span className="text-[11px] font-semibold text-[#DC3154]" title={run.error}>
+      <span
+        className="text-[11px] font-semibold text-[#B4233F] dark:text-rose-300"
+        title={run.error}
+      >
         Failed
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#168FA8]">
+    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300">
       <Loader2 className="h-3 w-3 animate-spin" />
       {run.status}
     </span>
@@ -58,7 +65,7 @@ export function History({ catalog }: { catalog: ReportCatalog }) {
       action={
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7B8798]" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
             <input
               type="search"
               value={search}
@@ -87,7 +94,11 @@ export function History({ catalog }: { catalog: ReportCatalog }) {
         </div>
       }
     >
-      {error && <div className="px-5 py-2 text-xs font-medium text-[#DC3154]">{error}</div>}
+      {error && (
+        <div className="px-5 py-2 text-xs font-medium text-[#B4233F] dark:text-rose-300">
+          {error}
+        </div>
+      )}
       <LoadState loading={history.isLoading} error={history.error} />
       {history.data && rows.length === 0 && (
         <EmptyState icon={<FileText className="h-8 w-8" />} title="No reports yet">
@@ -122,7 +133,7 @@ export function History({ catalog }: { catalog: ReportCatalog }) {
                 <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                   <td className={tdCls}>
                     <div className="font-semibold">{r.name}</div>
-                    <div className="text-[10.5px] font-mono text-[#7B8798]">
+                    <div className="text-[10.5px] font-mono text-[#5B6878] dark:text-slate-400">
                       {r.ref}
                       {r.schedule_id ? " · scheduled" : ""}
                     </div>
@@ -136,7 +147,7 @@ export function History({ catalog }: { catalog: ReportCatalog }) {
                   <td className={`${tdCls} uppercase font-semibold`}>
                     {r.format}
                     {r.size_bytes ? (
-                      <span className="block normal-case font-normal text-[10.5px] text-[#7B8798]">
+                      <span className="block normal-case font-normal text-[10.5px] text-[#5B6878] dark:text-slate-400">
                         {fmtBytes(r.size_bytes)}
                         {r.row_count !== null ? ` · ${r.row_count} rows` : ""}
                       </span>
@@ -149,7 +160,7 @@ export function History({ catalog }: { catalog: ReportCatalog }) {
                     {r.download_url && (
                       <button
                         onClick={() => download(r)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download

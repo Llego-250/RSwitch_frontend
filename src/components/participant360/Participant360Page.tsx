@@ -69,7 +69,7 @@ export function Participant360Page({
       toolbar={
         <div className="flex flex-wrap items-center gap-3 w-full">
           <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7B8798]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
             <input
               type="search"
               value={search}
@@ -159,7 +159,9 @@ export function Participant360Page({
                   <IntegrationsCard integrations={profile.data.integrations} />
                   <TechnicalPerformanceCard perf={profile.data.technical_performance} />
                 </div>
-                <p className="text-[11px] text-[#7B8798]">{profile.data.scope_notice}</p>
+                <p className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                  {profile.data.scope_notice}
+                </p>
               </>
             )}
           </div>

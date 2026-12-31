@@ -25,7 +25,7 @@ export function IntegrationsCard({
     <SectionCard
       title={
         <>
-          <Plug className="h-5 w-5 text-[#168FA8]" /> Integration status
+          <Plug className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Integration status
         </>
       }
     >
@@ -56,24 +56,24 @@ export function IntegrationsCard({
               )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
                 <span title={formatDateTime(i.last_sync_at)}>
-                  <span className="text-[#7B8798]">Last transfer</span>
+                  <span className="text-[#5B6878] dark:text-slate-400">Last transfer</span>
                   <br />
                   {timeAgo(i.last_sync_at)}
                 </span>
                 <span title={formatDateTime(i.last_success_at)}>
-                  <span className="text-[#7B8798]">Last success</span>
+                  <span className="text-[#5B6878] dark:text-slate-400">Last success</span>
                   <br />
                   {timeAgo(i.last_success_at)}
                 </span>
                 <span>
-                  <span className="text-[#7B8798]">Records / errors</span>
+                  <span className="text-[#5B6878] dark:text-slate-400">Records / errors</span>
                   <br />
                   <span className="font-mono">
                     {i.last_sync_records.toLocaleString()} / {i.last_sync_errors}
                   </span>
                 </span>
                 <span title="Share of the last 30 days this source was not Failed">
-                  <span className="text-[#7B8798]">Uptime (30 d)</span>
+                  <span className="text-[#5B6878] dark:text-slate-400">Uptime (30 d)</span>
                   <br />
                   <span className="font-mono">
                     {i.uptime_pct_30d === null ? "—" : `${i.uptime_pct_30d}%`}
@@ -94,11 +94,11 @@ export function TechnicalPerformanceCard({ perf }: { perf: TechnicalPerformance 
     <SectionCard
       title={
         <>
-          <Activity className="h-5 w-5 text-[#168FA8]" /> Technical performance
+          <Activity className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Technical performance
         </>
       }
     >
-      <p className="text-[11px] text-[#7B8798] mb-3">
+      <p className="text-[11px] text-[#5B6878] dark:text-slate-400 mb-3">
         Last {perf.window_days} days ({formatDateTime(perf.window_start)} –{" "}
         {formatDateTime(perf.window_end)})
       </p>

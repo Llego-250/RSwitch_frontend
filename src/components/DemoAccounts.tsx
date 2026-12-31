@@ -68,7 +68,7 @@ export default function DemoAccounts({
     <div className="mt-6 border-t border-[var(--neutral-200)] pt-4">
       <div className="mb-2.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--neutral-800)]">
-          <Sparkles size={14} className="text-[var(--primary-500)]" />
+          <Sparkles size={14} className="text-[var(--primary-700)]" />
           <span>System Test Credentials</span>
         </div>
         <button
@@ -134,7 +134,7 @@ export default function DemoAccounts({
               <span
                 className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold transition ${
                   isSelected
-                    ? "bg-[var(--primary-500)] text-white"
+                    ? "bg-[var(--primary-700)] text-white"
                     : "bg-[var(--neutral-100)] text-[var(--primary-600)] hover:bg-[var(--primary-100)]"
                 }`}
               >
