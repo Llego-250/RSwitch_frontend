@@ -282,6 +282,18 @@ export interface AttentionData {
   items: AttentionItem[];
 }
 
+export interface DocumentHealthData {
+  expired: number;
+  missing: number;
+  expiring_30: number;
+  expiring_60: number;
+}
+export interface PendingReviewsData {
+  count: number;
+  own_uploads: number;
+  oldest_days: number | null;
+}
+
 // ---- session persistence (DASH-007/009/010) ----------------------------------------
 
 function readSession<T>(key: string, fallback: T): T {

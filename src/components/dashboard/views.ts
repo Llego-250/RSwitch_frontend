@@ -1,5 +1,6 @@
 // Which view renders which dashboard widget key (the keys the API returns).
 import type { ReactNode } from "react";
+import { DocumentHealth, PendingReviews } from "./complianceKpis";
 import {
   ActivePipelines,
   AiAlerts,
@@ -23,6 +24,8 @@ import {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- each view narrows its own payload */
 export const WIDGET_VIEWS: Record<string, (props: { data: any }) => ReactNode> = {
+  document_health: DocumentHealth,
+  pending_reviews: PendingReviews,
   overdue_submissions: OverdueSubmissions,
   upcoming_deadlines: UpcomingDeadlines,
   open_incidents: OpenIncidents,

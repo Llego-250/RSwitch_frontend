@@ -19,6 +19,7 @@ import {
 import { ReviewQueuePanel } from "@/components/compliance/ReviewQueue";
 import { ComplianceSummary } from "@/components/compliance/Summary";
 import { TabButton } from "@/components/compliance/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useRole } from "@/context/RoleContext";
 import {
   useRefreshCompliance,
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/compliance")({
 // (§12.1). The API enforces this; the page only hides controls.
 function Compliance() {
   const { role } = useRole();
+  const userKey = useAuth().user?.email ?? "anonymous";
   const canManage = hasCap(role, "compliance.manage");
   const canUpload = hasCap(role, "compliance.upload");
   const search = Route.useSearch();
@@ -145,7 +147,7 @@ function Compliance() {
             onCreate={() => setRequirementForm({})}
           />
         )}
-        {tab === "calendar" && <CalendarPanel onOpen={setOpenRequirement} />}
+        {tab === "calendar" && <CalendarPanel userKey={userKey} onOpen={setOpenRequirement} />}
         {tab === "review" && (
           <ReviewQueuePanel
             canManage={canManage}
