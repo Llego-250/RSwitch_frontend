@@ -4,11 +4,13 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Download, FileWarning } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
 import { issueWhere } from "@/lib/integrations";
 import {
   SEVERITY_STYLE,
   STATUS_STYLE,
   downloadItem,
+  formErrors,
   fmtDateTime,
   type CycleItem,
   type Severity,
@@ -147,6 +149,60 @@ export function IssueReport({
   );
 }
 
+export function FileDownload({
+  item,
+  showName = false,
+}: {
+  item: Pick<CycleItem, "id" | "ref" | "kind" | "filename">;
+  showName?: boolean;
+}) {
+  const download = useMutation({ mutationFn: () => downloadItem(item) });
+  return (
+    <>
+      <button
+        onClick={() => download.mutate()}
+        disabled={download.isPending}
+        aria-busy={download.isPending}
+        className="cursor-pointer text-left text-[#0F6F83] hover:underline dark:text-cyan-300 disabled:opacity-60"
+        title="Download the file as received"
+        aria-label={`Download ${showName ? item.filename : item.ref}`}
+      >
+        {showName ? item.filename : <Download className="h-3.5 w-3.5" />}
+      </button>
+      {download.error && (
+        <span role="alert" className="block text-xs text-red-800 dark:text-red-300">
+          {formErrors(download.error, []).message}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Items are supplied oldest first. Number attempts within this cycle or correction chain only. */
+export function VersionTimeline({ items }: { items: CycleItem[] }) {
+  return (
+    <ol
+      aria-label="Version history"
+      className="ml-2 mt-3 space-y-4 border-l-2 border-[#B7DCE2] pl-4 dark:border-slate-600"
+    >
+      {items.map((item, index) => (
+        <li key={item.ref} className="relative">
+          <span
+            aria-hidden="true"
+            className="absolute -left-[22px] top-1 h-2.5 w-2.5 rounded-full bg-[#168FA8]"
+          />
+          <div className="mb-1 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300">
+            {item.kind === "document" ? "Version" : "Attempt"} {index + 1}
+            {item.replaces_id ? " · Correction" : ""}
+            {index === items.length - 1 ? " · Latest" : ""}
+          </div>
+          <ItemSummary item={item} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** One file sent for a cycle: what it is, how validation and review went. */
 export function ItemSummary({ item, compact }: { item: CycleItem; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -154,7 +210,9 @@ export function ItemSummary({ item, compact }: { item: CycleItem; compact?: bool
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] font-semibold text-[#526174]">{item.ref}</span>
+        <span className="font-mono text-[11px] font-semibold text-[#526174] dark:text-slate-300">
+          {item.ref}
+        </span>
         <StatusPill status={item.status} />
         <span
           className="text-xs text-[#172033] dark:text-slate-200 truncate max-w-[16rem]"
@@ -162,16 +220,9 @@ export function ItemSummary({ item, compact }: { item: CycleItem; compact?: bool
         >
           {item.filename}
         </span>
-        <button
-          onClick={() => downloadItem(item)}
-          className="text-[#168FA8] hover:text-[#0F6F83] cursor-pointer"
-          title="Download the file as received"
-          aria-label={`Download ${item.ref}`}
-        >
-          <Download className="h-3.5 w-3.5" />
-        </button>
+        <FileDownload item={item} />
       </div>
-      <div className="text-[11px] text-[#7B8798]">
+      <div className="text-[11px] text-[#526174] dark:text-slate-300">
         Received {fmtDateTime(item.uploaded_at)}
         {item.uploaded_by ? ` · ${item.uploaded_by}` : ""}
         {item.automated ? " · automated pull" : ""}
@@ -187,13 +238,13 @@ export function ItemSummary({ item, compact }: { item: CycleItem; compact?: bool
           : ""}
       </div>
       {item.status === "Rejected" && item.rejection_reason && (
-        <div className="text-[11px] text-[#C2410C]">
+        <div className="text-[11px] text-[#9A3412] dark:text-orange-300">
           Rejected by {item.reviewed_by || "Compliance"}
           {item.reviewed_at ? ` on ${fmtDateTime(item.reviewed_at)}` : ""}: {item.rejection_reason}
         </div>
       )}
       {item.status !== "Rejected" && item.reviewed_by && (
-        <div className="text-[11px] text-[#526174]">
+        <div className="text-[11px] text-[#526174] dark:text-slate-300">
           {item.status === "Under Review" ? "Review started" : "Reviewed"} by {item.reviewed_by}
           {item.reviewed_at ? ` · ${fmtDateTime(item.reviewed_at)}` : ""}
           {item.review_note ? ` — “${item.review_note}”` : ""}

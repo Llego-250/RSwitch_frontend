@@ -8,10 +8,12 @@ import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2, Clock, History, Inbox, Play, Send, Upload, XCircle } from "lucide-react";
 import { PrimaryButton, SecondaryButton, SectionCard } from "@/components/AppShell";
+import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import {
   dueText,
   fmtDay,
+  fmtDateTime,
   formErrors,
   useComplianceMeta,
   useRefreshCompliance,
@@ -26,6 +28,7 @@ import {
   Field,
   FormError,
   ItemSummary,
+  VersionTimeline,
   LoadState,
   Modal,
   SmallButton,
@@ -47,17 +50,22 @@ function targetFor(entry: QueueEntry): UploadTarget | null {
 }
 
 export function ReviewQueuePanel({
+  makerCheckerEnabled,
   canManage,
   canUpload,
   onOpen,
   onUpload,
 }: {
+  // E2 has not exposed the policy yet. Missing is distinct from disabled.
+  makerCheckerEnabled?: boolean;
   canManage: boolean;
   canUpload: boolean;
   onOpen: (requirementId: number) => void;
   onUpload: (target: UploadTarget) => void;
 }) {
   const queue = useReviewQueue();
+  const { user } = useAuth();
+  const [success, setSuccess] = useState("");
   const refresh = useRefreshCompliance();
   const [deciding, setDeciding] = useState<{
     entry: QueueEntry;
@@ -65,12 +73,27 @@ export function ReviewQueuePanel({
   } | null>(null);
   const [asking, setAsking] = useState<QueueEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
+  function completed(message: string) {
+    setError(null);
+    setSuccess(message);
+    refresh();
+  }
+
+  function matchesUploader(entry: QueueEntry) {
+    const uploader = entry.item?.uploaded_by?.trim().toLowerCase();
+    return (
+      !!uploader &&
+      [user?.fullName, user?.email].some((value) => value?.trim().toLowerCase() === uploader)
+    );
+  }
+
   const start = useMutation({
     mutationFn: (entry: QueueEntry) => api.put(reviewPath(entry), { decision: "Under Review" }),
-    onSuccess: () => {
+    onMutate: () => {
       setError(null);
-      refresh();
+      setSuccess("");
     },
+    onSuccess: (_, entry) => completed(`Review started for ${entry.item?.ref}.`),
     onError: (e) => setError(formErrors(e, []).message),
   });
 
@@ -79,7 +102,35 @@ export function ReviewQueuePanel({
 
   return (
     <div className="space-y-5">
-      <FormError message={error} />
+      <aside
+        aria-label="Maker-Checker policy"
+        className="rounded-xl border border-[#B7DCE2] bg-[#E7F5F8] p-4 text-sm text-[#084E5E] dark:border-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-100"
+      >
+        <strong>
+          Maker-Checker{" "}
+          {makerCheckerEnabled === undefined
+            ? "policy unavailable"
+            : makerCheckerEnabled
+              ? "enabled"
+              : "disabled"}
+        </strong>
+        <p>
+          {makerCheckerEnabled === undefined
+            ? "The current setting could not be verified. When enabled, a different reviewer must approve the upload."
+            : makerCheckerEnabled
+              ? "A different reviewer must approve each upload."
+              : "Reviewers may approve their own uploads if their permissions allow it."}
+        </p>
+      </aside>
+      <div role="alert">
+        <FormError message={error} />
+        <LoadState loading={false} error={queue.error} />
+      </div>
+      {success && (
+        <p role="status" className="text-sm text-emerald-800 dark:text-emerald-300">
+          {success}
+        </p>
+      )}
       <SectionCard
         title={
           <span className="flex items-center gap-2">
@@ -115,17 +166,30 @@ export function ReviewQueuePanel({
                 )}
                 {canManage && entry.item?.status === "Under Review" && (
                   <>
+                    {makerCheckerEnabled !== false && matchesUploader(entry) && (
+                      <p className="w-full text-xs font-medium text-amber-900 dark:text-amber-200">
+                        The uploader matches your name or email. Ask another reviewer to approve
+                        this file.
+                      </p>
+                    )}
                     <SmallButton
                       tone="success"
+                      disabled={makerCheckerEnabled === true && matchesUploader(entry)}
                       icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                      onClick={() => setDeciding({ entry, decision: "Approved" })}
+                      onClick={() => {
+                        setSuccess("");
+                        setDeciding({ entry, decision: "Approved" });
+                      }}
                     >
                       Approve
                     </SmallButton>
                     <SmallButton
                       tone="danger"
                       icon={<XCircle className="h-3.5 w-3.5" />}
-                      onClick={() => setDeciding({ entry, decision: "Rejected" })}
+                      onClick={() => {
+                        setSuccess("");
+                        setDeciding({ entry, decision: "Rejected" });
+                      }}
                     >
                       Reject
                     </SmallButton>
@@ -155,7 +219,10 @@ export function ReviewQueuePanel({
                 {canManage && entry.cycle && (
                   <SmallButton
                     icon={<Send className="h-3.5 w-3.5" />}
-                    onClick={() => setAsking(entry)}
+                    onClick={() => {
+                      setSuccess("");
+                      setAsking(entry);
+                    }}
                   >
                     Record correction request
                   </SmallButton>
@@ -205,8 +272,23 @@ export function ReviewQueuePanel({
         )}
       </SectionCard>
 
-      {deciding && <DecisionDialog {...deciding} onClose={() => setDeciding(null)} />}
-      {asking && <CorrectionDialog entry={asking} onClose={() => setAsking(null)} />}
+      {canManage && deciding && (
+        <DecisionDialog
+          {...deciding}
+          approvalBlocked={makerCheckerEnabled === true && matchesUploader(deciding.entry)}
+          onSaved={() =>
+            completed(`${deciding.entry.item?.ref} ${deciding.decision.toLowerCase()}.`)
+          }
+          onClose={() => setDeciding(null)}
+        />
+      )}
+      {asking && (
+        <CorrectionDialog
+          entry={asking}
+          onSaved={() => completed("Correction request recorded.")}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </div>
   );
 }
@@ -265,33 +347,30 @@ function EntryRow({
           )}
         </div>
       </div>
-      {entry.item ? (
+      {showChain && entry.item ? (
+        <VersionTimeline items={[...entry.chain].reverse().concat(entry.item)} />
+      ) : entry.item ? (
         <ItemSummary item={entry.item} />
       ) : (
         <div className="text-xs text-[#7B8798]">No file in this cycle.</div>
       )}
       {cycle?.correction_requested_at && (
         <div className="text-[11px] text-[#B45309]">
-          Corrected file requested by {cycle.correction_requested_by}
+          Corrected file requested {fmtDateTime(cycle.correction_requested_at)} by{" "}
+          {cycle.correction_requested_by}
           {cycle.correction_note ? ` — “${cycle.correction_note}”` : ""}
         </div>
       )}
       {entry.chain.length > 0 && (
         <div>
           <button
+            aria-expanded={showChain}
             onClick={() => setShowChain(!showChain)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#526174] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300 cursor-pointer"
           >
             <History className="h-3 w-3" /> Correction history ({entry.chain.length} earlier attempt
             {entry.chain.length === 1 ? "" : "s"})
           </button>
-          {showChain && (
-            <div className="mt-2 space-y-3 border-l-2 border-[#DCE3E8] dark:border-slate-700 pl-3">
-              {entry.chain.map((prev) => (
-                <ItemSummary key={prev.ref} item={prev} />
-              ))}
-            </div>
-          )}
         </div>
       )}
       {children && <div className="flex flex-wrap gap-2 pt-1">{children}</div>}
@@ -300,25 +379,30 @@ function EntryRow({
 }
 
 function DecisionDialog({
+  approvalBlocked,
   entry,
   decision,
+  onSaved,
   onClose,
 }: {
   entry: QueueEntry;
   decision: "Approved" | "Rejected";
+  approvalBlocked: boolean;
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const meta = useComplianceMeta();
-  const refresh = useRefreshCompliance();
-  const min = meta.data?.min_rejection_reason ?? 20;
+  const min = Math.max(20, meta.data?.min_rejection_reason ?? 20);
   const [notes, setNotes] = useState("");
   const [reason, setReason] = useState("");
+  const reasonLength = Array.from(reason.trim()).length;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: () => api.put(reviewPath(entry), { decision, notes, rejection_reason: reason }),
+    mutationFn: () =>
+      api.put(reviewPath(entry), { decision, notes, rejection_reason: reason.trim() }),
     onSuccess: () => {
-      refresh();
+      onSaved();
       onClose();
     },
     onError: (e) => {
@@ -330,8 +414,9 @@ function DecisionDialog({
   const rejecting = decision === "Rejected";
 
   function submit() {
+    if (!rejecting && approvalBlocked) return;
     const local: Record<string, string> = {};
-    if (rejecting && reason.trim().length < min)
+    if (rejecting && reasonLength < min)
       local.rejection_reason = `Give a rejection reason of at least ${min} characters.`;
     setErrors(local);
     setFormError(null);
@@ -359,7 +444,7 @@ function DecisionDialog({
           ) : (
             <PrimaryButton
               onClick={submit}
-              disabled={save.isPending}
+              disabled={save.isPending || approvalBlocked}
               icon={<CheckCircle2 className="h-4 w-4" />}
             >
               {save.isPending ? "Saving…" : "Approve submission"}
@@ -368,19 +453,44 @@ function DecisionDialog({
         </>
       }
     >
-      <FormError message={formError} />
+      <div role="alert">
+        <FormError
+          message={
+            !rejecting && approvalBlocked ? "Another reviewer must approve this upload." : formError
+          }
+        />
+      </div>
       {rejecting ? (
         <>
           <Field
             label="Rejection reason (required)"
-            error={errors.rejection_reason}
-            hint={`${reason.trim().length}/${min} characters minimum. Compliance users are notified to follow up with the institution offline.`}
+            hint={
+              <span
+                id="reason-feedback"
+                aria-live="polite"
+                className={
+                  errors.rejection_reason
+                    ? "text-red-800 dark:text-red-300"
+                    : "text-[#526174] dark:text-slate-300"
+                }
+              >
+                {errors.rejection_reason ||
+                  `${reasonLength}/${min} characters minimum, excluding surrounding spaces.`}
+              </span>
+            }
           >
             <textarea
+              required
+              aria-label="Rejection reason"
+              aria-describedby="reason-feedback"
+              aria-invalid={!!errors.rejection_reason}
               rows={4}
               className={textareaCls}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setErrors({ ...errors, rejection_reason: "" });
+              }}
               placeholder="e.g. Totals do not reconcile with the settlement report for 3–4 October"
             />
           </Field>
@@ -415,15 +525,22 @@ function DecisionDialog({
   );
 }
 
-function CorrectionDialog({ entry, onClose }: { entry: QueueEntry; onClose: () => void }) {
-  const refresh = useRefreshCompliance();
+function CorrectionDialog({
+  entry,
+  onSaved,
+  onClose,
+}: {
+  entry: QueueEntry;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () =>
       api.post(`/compliance/cycles/${entry.cycle?.id}/request-correction`, { note }),
     onSuccess: () => {
-      refresh();
+      onSaved();
       onClose();
     },
     onError: (e) => setError(formErrors(e, []).message),
@@ -446,7 +563,9 @@ function CorrectionDialog({ entry, onClose }: { entry: QueueEntry; onClose: () =
         </>
       }
     >
-      <FormError message={error} />
+      <div role="alert">
+        <FormError message={error} />
+      </div>
       <p className="text-xs text-[#526174] dark:text-slate-300">
         Record that you have asked the institution — offline, by phone or email — for a corrected
         file (§6.4 step 3). The cycle moves to Pending Correction until the corrected file is

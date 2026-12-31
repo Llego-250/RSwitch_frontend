@@ -46,7 +46,7 @@ import {
   EmptyState,
   Field,
   FormError,
-  ItemSummary,
+  VersionTimeline,
   LoadState,
   Modal,
   SmallButton,
@@ -430,7 +430,10 @@ export function RequirementDetailModal({
             </p>
           )}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#526174]">Cycles</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#526174]">
+              Cycles and version history
+            </h3>
+            {r.cycles.length === 0 && <EmptyState title="No cycles recorded yet" />}
             {r.cycles.map((c) => (
               <CycleCard
                 key={c.id}
@@ -542,11 +545,7 @@ function CycleCard({
           <CalendarClock className="h-3 w-3" /> Nothing received for this cycle yet.
         </div>
       ) : (
-        <div className="space-y-3 border-l-2 border-[#DCE3E8] dark:border-slate-700 pl-3">
-          {[...items].reverse().map((item) => (
-            <ItemSummary key={item.ref} item={item} />
-          ))}
-        </div>
+        <VersionTimeline items={items} />
       )}
       {needsFix && requirement.active && (
         <div className="flex flex-wrap items-center gap-2 pt-1">

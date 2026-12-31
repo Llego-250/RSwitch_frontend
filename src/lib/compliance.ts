@@ -4,7 +4,7 @@
 // backend (app.services.compliance), nothing is computed from fixtures.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, errorMessage, fieldErrors as apiFieldErrors } from "./api";
+import { api, ApiError, errorMessage, fieldErrors as apiFieldErrors } from "./api";
 import type { DocumentStatus, ValidationIssue } from "./types";
 
 export { dayKey, fmtDate, fmtDateTime, fmtDay, parseDay, parseUtc } from "./governance";
@@ -504,7 +504,15 @@ export function formErrors(
   );
   return {
     fields,
-    message: Object.keys(fields).length && covered ? null : errorMessage(e),
+    message:
+      Object.keys(fields).length && covered
+        ? null
+        : e instanceof ApiError &&
+            e.status === 403 &&
+            typeof e.detail === "string" &&
+            e.detail.trim()
+          ? e.detail
+          : errorMessage(e),
   };
 }
 
@@ -541,11 +549,11 @@ export const STATUS_STYLE: Record<string, string> = {
     "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
   // Document expiry
   "On File":
-    "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
+    "bg-[#E8F7F1] text-[#065F46] border-[#16A979]/30 dark:bg-emerald-950/40 dark:text-emerald-300",
   "Expiring Soon":
-    "bg-[#FFF3DF] text-[#B45309] border-[#D97706]/30 dark:bg-amber-950/40 dark:text-amber-300",
-  Expired: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
-  Missing: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
+    "bg-[#FFF3DF] text-[#92400E] border-[#D97706]/30 dark:bg-amber-950/40 dark:text-amber-300",
+  Expired: "bg-[#FDECEF] text-[#991B1B] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
+  Missing: "bg-[#FDECEF] text-[#991B1B] border-[#DC3154]/40 dark:bg-red-950/50 dark:text-red-300",
 };
 
 export const SEVERITY_STYLE: Record<Severity, string> = {

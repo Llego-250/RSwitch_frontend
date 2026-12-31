@@ -27,6 +27,7 @@ import { inputCls, textareaCls } from "@/components/governance/ui";
 import {
   EmptyState,
   Field,
+  FileDownload,
   FormError,
   LoadState,
   Modal,
@@ -49,23 +50,24 @@ export function DocumentsPanel({
   onUpload: (target: UploadTarget) => void;
 }) {
   const docs = useComplianceDocuments();
-  const participants = useParticipants();
+  const [institution, setInstitution] = useState("");
   const [participantId, setParticipantId] = useState<number | "">("");
   const [expiry, setExpiry] = useState("");
-  const rows = useMemo(
-    () =>
-      (docs.data ?? []).filter(
-        (r) =>
-          (participantId === "" || r.participant_id === participantId) &&
-          (!expiry || r.expiry_status === expiry),
-      ),
-    [docs.data, participantId, expiry],
-  );
-  const counts = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const r of docs.data ?? []) out[r.expiry_status] = (out[r.expiry_status] ?? 0) + 1;
-    return out;
-  }, [docs.data]);
+  const { types, participants, counts, rows } = useMemo(() => {
+    const types = new Set<string>();
+    const participants = new Map<number, string>();
+    const counts: Record<string, number> = {};
+    const rows: DocumentRow[] = [];
+    for (const row of docs.data ?? []) {
+      if (row.institution_type) types.add(row.institution_type);
+      if (institution && row.institution_type !== institution) continue;
+      participants.set(row.participant_id, row.participant_name);
+      if (participantId !== "" && row.participant_id !== participantId) continue;
+      counts[row.expiry_status] = (counts[row.expiry_status] ?? 0) + 1;
+      if (!expiry || row.expiry_status === expiry) rows.push(row);
+    }
+    return { types: [...types].sort(), participants: [...participants], counts, rows };
+  }, [docs.data, institution, participantId, expiry]);
 
   return (
     <SectionCard
@@ -79,30 +81,52 @@ export function DocumentsPanel({
       <div className="flex flex-wrap items-center gap-2 px-6 py-3 border-b border-[#DCE3E8] dark:border-slate-800">
         <select
           className={selectCls}
+          aria-label="Institution type"
+          value={institution}
+          onChange={(e) => {
+            setInstitution(e.target.value);
+            setParticipantId("");
+          }}
+        >
+          <option value="">All institution types</option>
+          {types.map((type) => (
+            <option key={type}>{type}</option>
+          ))}
+        </select>
+        <select
+          className={selectCls}
           value={participantId}
           onChange={(e) => setParticipantId(e.target.value ? Number(e.target.value) : "")}
           aria-label="Participant"
         >
           <option value="">All participants</option>
-          {(participants.data ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
+          {participants.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
             </option>
           ))}
         </select>
         {EXPIRY.map((s) => (
           <button
             key={s}
+            aria-pressed={expiry === s}
+            disabled={!docs.data}
             onClick={() => setExpiry(expiry === s ? "" : s)}
             className={`h-8 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
               expiry === s ? "ring-2 ring-[#168FA8]/50" : ""
             }`}
           >
-            <StatusPill status={s} /> <span className="ml-1 text-[#526174]">{counts[s] ?? 0}</span>
+            <StatusPill status={s} />{" "}
+            <span className="ml-1 text-[#526174] dark:text-slate-200">
+              {docs.data ? (counts[s] ?? 0) : "—"}
+            </span>
           </button>
         ))}
       </div>
-      <LoadState loading={docs.isLoading} error={docs.error} />
+      <div role="status">
+        <LoadState loading={docs.isLoading} error={docs.error} />
+        {docs.data && <span className="sr-only">{rows.length} matching documents</span>}
+      </div>
       {docs.data && rows.length === 0 && (
         <EmptyState
           icon={<FileText className="h-8 w-8" />}
@@ -126,10 +150,10 @@ export function DocumentsPanel({
                   "On file",
                   "Expiry",
                   "Register",
-                  "Awaiting review",
-                  "",
+                  "Latest review",
+                  "Actions",
                 ].map((h) => (
-                  <th key={h} className={thCls}>
+                  <th scope="col" key={h} className={thCls}>
                     {h}
                   </th>
                 ))}
@@ -201,6 +225,9 @@ function DocumentTableRow({
             <div className="text-[11px] text-[#168FA8] hover:underline mt-1">
               {row.requirement.requirement_name} · due {fmtDay(row.requirement.due_date)}
             </div>
+            <span className="text-xs underline text-[#0F6F83] dark:text-cyan-300">
+              View version history
+            </span>
           </button>
         ) : (
           <span className="text-[11px] text-[#7B8798]">Not tracked in the register</span>
@@ -251,12 +278,7 @@ function DocumentTableRow({
 function DocLine({ doc }: { doc: ComplianceDoc }) {
   return (
     <div>
-      <button
-        onClick={() => api.download(`/documents/${doc.id}/download`, doc.filename)}
-        className="text-[#168FA8] hover:underline cursor-pointer text-left"
-      >
-        {doc.filename}
-      </button>
+      <FileDownload item={{ ...doc, kind: "document" }} showName />
       <div className="text-[11px] text-[#7B8798]">
         {doc.ref} · {fmtDate(doc.uploaded_at)}
         {doc.uploaded_by ? ` · ${doc.uploaded_by}` : ""}
@@ -349,7 +371,7 @@ export function DocumentUploadModal({
             <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
             <PrimaryButton
               onClick={submit}
-              disabled={save.isPending}
+              disabled={save.isPending || !requirements.data || !options.data}
               icon={<Upload className="h-4 w-4" />}
             >
               {save.isPending ? "Uploading…" : "Upload"}
@@ -372,7 +394,13 @@ export function DocumentUploadModal({
         </div>
       ) : (
         <>
-          <FormError message={formError} />
+          <div role="alert">
+            <FormError message={formError} />
+            <LoadState
+              loading={requirements.isLoading || options.isLoading}
+              error={requirements.error ?? options.error}
+            />
+          </div>
           <Field label="Participant" error={errors.participant_id}>
             <select
               className={inputCls}
@@ -391,7 +419,7 @@ export function DocumentUploadModal({
             label="Document type"
             error={errors.doc_type_id ?? errors.requirement_id}
             hint={
-              docTypeId === ""
+              docTypeId === "" || !requirements.data
                 ? undefined
                 : linked
                   ? `For “${linked.requirement_name}” (${linked.cycle?.period ?? ""} cycle, due ${fmtDay(linked.due_date)} · ${dueText(linked.days_until_due)}).`
