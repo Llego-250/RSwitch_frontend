@@ -255,9 +255,9 @@ def test_trusted_device_skips_mfa():
 # ---- REQ-AUTH-005 sessions ----------------------------------------------------------------
 
 def _session_row(token: str) -> UserSession:
-    from jose import jwt
+    import jwt
 
-    jti = jwt.get_unverified_claims(token)["jti"]
+    jti = jwt.decode(token, options={"verify_signature": False})["jti"]
     with Session(engine) as s:
         return s.exec(select(UserSession).where(UserSession.jti == jti)).first()
 
