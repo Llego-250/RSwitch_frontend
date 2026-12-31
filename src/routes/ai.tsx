@@ -334,8 +334,8 @@ function AlertList({
       )}
       {!canTransition && (
         <div className="px-4 py-2.5 text-[11px] text-[#526174] dark:text-slate-400 border-t border-[#DCE3E8] dark:border-slate-800 flex items-center gap-1.5">
-          <Lock className="h-3.5 w-3.5" /> View only — Compliance and Business users manage the
-          alert lifecycle (REQ-AI-006).
+          <Lock className="h-3.5 w-3.5" /> View only — Compliance users manage the alert lifecycle
+          (REQ-AI-006).
         </div>
       )}
     </SectionCard>
@@ -598,8 +598,8 @@ function AlertDetailBody({
       {a.status !== "Closed" && canTransition && <TransitionForm alert={a} />}
       {a.status !== "Closed" && !canTransition && (
         <p className="text-xs text-[#526174] dark:text-slate-400 flex items-center gap-1.5">
-          <Lock className="h-3.5 w-3.5" /> Only Compliance and Business users can move alerts
-          through the lifecycle.
+          <Lock className="h-3.5 w-3.5" /> Only Compliance users can move alerts through the
+          lifecycle.
         </p>
       )}
 

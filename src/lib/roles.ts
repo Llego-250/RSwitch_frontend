@@ -1,7 +1,4 @@
-export type Role =
-  | "compliance"
-  | "business"
-  | "technical";
+export type Role = "compliance" | "management" | "technical";
 
 export type Capability = "M" | "V" | "Vm" | "X"; // manage, view, view-masked, hidden
 
@@ -13,16 +10,17 @@ export const ROLES: { id: Role; label: string; scope: string; description: strin
     description: "Monitors participant compliance, deadlines, incidents, and remediation actions",
   },
   {
-    id: "business",
-    label: "Business User",
-    scope: "Analytics & Governance",
-    description: "Reviews reports, financial inclusion analytics, governance records, and AI insights",
+    id: "management",
+    label: "Management (read-only)",
+    scope: "Oversight",
+    description: "Views dashboards, compliance status and reports; cannot change anything",
   },
   {
     id: "technical",
     label: "Technical / Admin User",
     scope: "Integrations & Admin",
-    description: "Manages integrations, pipelines, data mappings, system settings, and user accounts",
+    description:
+      "Manages integrations, pipelines, data mappings, system settings, and user accounts",
   },
 ];
 
@@ -41,22 +39,22 @@ export type ModuleKey =
   | "users"
   | "settings";
 
-// SRS Permission Matrix (§4.2 & §12.1)
+// SRS §12.1 for Option 1: two active roles, Management read-only
 export const CAPS: Record<ModuleKey, Record<Role, Capability>> = {
-  dashboard:      { compliance: "V", business: "V", technical: "V" },
-  integrations:   { compliance: "V", business: "V", technical: "M" },
+  dashboard: { compliance: "V", management: "V", technical: "V" },
+  integrations: { compliance: "V", management: "V", technical: "M" },
   // REQ-MAP-009: Standards & Mapping is accessible only to Technical/Admin.
-  mapping:        { compliance: "X", business: "X", technical: "M" },
-  pipelines:      { compliance: "V", business: "V", technical: "M" },
-  customer360:    { compliance: "V", business: "V", technical: "V" },
-  participant360: { compliance: "V", business: "V", technical: "V" },
-  governance:     { compliance: "M", business: "V", technical: "V" },
-  compliance:     { compliance: "M", business: "V", technical: "V" },
-  ai:             { compliance: "V", business: "M", technical: "V" },
-  inclusion:      { compliance: "V", business: "M", technical: "V" },
-  reports:        { compliance: "M", business: "M", technical: "V" },
-  users:          { compliance: "X", business: "X", technical: "M" },
-  settings:       { compliance: "X", business: "V", technical: "M" },
+  mapping: { compliance: "X", management: "X", technical: "M" },
+  pipelines: { compliance: "V", management: "V", technical: "M" },
+  customer360: { compliance: "V", management: "V", technical: "V" },
+  participant360: { compliance: "V", management: "V", technical: "V" },
+  governance: { compliance: "M", management: "V", technical: "V" },
+  compliance: { compliance: "M", management: "V", technical: "V" },
+  ai: { compliance: "M", management: "V", technical: "V" },
+  inclusion: { compliance: "M", management: "V", technical: "V" },
+  reports: { compliance: "M", management: "V", technical: "V" },
+  users: { compliance: "X", management: "X", technical: "M" },
+  settings: { compliance: "X", management: "V", technical: "M" },
 };
 
 export const can = (role: Role, mod: ModuleKey): Capability => CAPS[mod]?.[role] ?? "X";
@@ -98,45 +96,45 @@ export type Action =
   | "audit.view";
 
 const C: Role = "compliance";
-const B: Role = "business";
+const M: Role = "management";
 const T: Role = "technical";
 
 export const ACTIONS: Record<Action, Role[]> = {
-  "dashboard.view": [C, B, T],
-  "integrations.view": [C, B, T],
+  "dashboard.view": [C, M, T],
+  "integrations.view": [C, M, T],
   "integrations.manage": [T],
   "integrations.upload": [C, T],
-  "pipelines.view": [C, B, T],
+  "pipelines.view": [C, M, T],
   "pipelines.manage": [T],
   "mapping.view": [T],
   "mapping.manage": [T],
-  "participant360.view": [C, B, T],
+  "participant360.view": [C, M, T],
   "participant360.notes": [C],
-  "participant360.risk_methodology": [C, B, T],
-  "governance.view": [C, B, T],
+  "participant360.risk_methodology": [C, M, T],
+  "governance.view": [C, M, T],
   "governance.manage": [C],
-  "compliance.view": [C, B, T],
+  "compliance.view": [C, M, T],
   "compliance.manage": [C],
   "compliance.upload": [C, T],
-  "ai.view": [C, B, T],
-  "ai.manage": [B],
-  "ai.alerts.transition": [C, B],
-  "inclusion.view": [C, B, T],
-  "inclusion.manage": [B],
-  "reports.view": [C, B, T],
-  "reports.generate": [C, B],
-  "reports.schedule": [C, B],
-  "notifications.view": [C, B, T],
+  "ai.view": [C, M, T],
+  "ai.manage": [C],
+  "ai.alerts.transition": [C],
+  "inclusion.view": [C, M, T],
+  "inclusion.manage": [C],
+  "reports.view": [C, M, T],
+  "reports.generate": [C, T],
+  "reports.schedule": [C],
+  "notifications.view": [C, M, T],
   "notifications.manage": [T],
   "users.manage": [T],
-  "settings.view": [B, T],
+  "settings.view": [M, T],
   "settings.manage": [T],
   "audit.view": [C, T],
 };
 
-export const hasCap = (role: Role | undefined, action: Action) => !!role && ACTIONS[action].includes(role);
+export const hasCap = (role: Role | undefined, action: Action) =>
+  !!role && ACTIONS[action].includes(role);
 
 // Participants never log in: they send files to RSwitch offline and
 // Compliance or Technical/Admin staff upload them on their behalf (REQ-INTG-007).
 export const canUploadOnBehalf = (role: Role | undefined) => hasCap(role, "integrations.upload");
-

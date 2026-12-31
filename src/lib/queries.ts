@@ -15,6 +15,8 @@ import type {
   RiskRow,
   SystemSettings,
   ApiKeyRow,
+  ApiKeyScope,
+  AuditChainStatus,
   AuditEvent,
   EmailLogRow,
   NotificationEventSetting,
@@ -154,6 +156,13 @@ export const useAuditLog = (filters: AuditFilters) =>
       api.get<AuditEvent[]>(`/audit-log?${auditQueryString({ limit: 500, ...filters })}`),
   });
 
+export const useAuditChain = () =>
+  useQuery({
+    queryKey: ["audit", "chain"],
+    queryFn: () => api.get<AuditChainStatus>("/audit-log/verify"),
+    staleTime: 60_000,
+  });
+
 export const useAuditActions = () =>
   useQuery({
     queryKey: ["audit", "actions"],
@@ -179,6 +188,13 @@ export const useApiKeys = (enabled = true) =>
     queryKey: ["settings", "api-keys"],
     queryFn: () => api.get<ApiKeyRow[]>("/settings/api-keys"),
     enabled,
+  });
+
+export const useApiKeyScopes = () =>
+  useQuery({
+    queryKey: ["settings", "api-key-scopes"],
+    queryFn: () => api.get<ApiKeyScope[]>("/settings/api-key-scopes"),
+    staleTime: Infinity,
   });
 
 export interface NotificationFilters {

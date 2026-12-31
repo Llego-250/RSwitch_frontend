@@ -1,79 +1,68 @@
-import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
-import sqlalchemy as sa
-from pydantic_core import PydanticUndefined
-from sqlalchemy import inspect, text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, inspect, text
 from sqlmodel import SQLModel, Session, create_engine, select
 
 from app.config import settings
 
 engine = create_engine(settings.database_url, echo=False)
 
+ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
+BASELINE_REVISION = "0001"
+MIGRATION_LOCK_ID = 7_241_001
+
+
+def alembic_config(target: Engine = engine) -> Config:
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["engine"] = target
+    return config
+
+
+@contextmanager
+def _migration_lock(target: Engine) -> Iterator[None]:
+    """One API instance migrates at a time (Postgres only)."""
+    if target.dialect.name != "postgresql":
+        yield
+        return
+    with target.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        connection.execute(text("SELECT pg_advisory_lock(:id)"), {"id": MIGRATION_LOCK_ID})
+        try:
+            yield
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": MIGRATION_LOCK_ID})
+
+
+def run_migrations(target: Engine = engine) -> None:
+    """Upgrade to head; databases predating Alembic are stamped first."""
+    config = alembic_config(target)
+    with _migration_lock(target):
+        existing = inspect(target)
+        if existing.has_table("user") and not existing.has_table("alembic_version"):
+            command.stamp(config, BASELINE_REVISION)
+        command.upgrade(config, "head")
+    _require_current_schema(target)
+
+
+def _require_current_schema(target: Engine) -> None:
+    """Fail at startup, not mid-request, when the schema has drifted."""
+    existing = inspect(target)
+    missing = []
+    for table in SQLModel.metadata.sorted_tables:
+        columns = {c["name"] for c in existing.get_columns(table.name)} if existing.has_table(table.name) else set()
+        missing += [f"{table.name}.{c.name}" for c in table.columns if c.name not in columns]
+    if missing:
+        raise RuntimeError(f"Database schema is behind the models; add a migration for: {', '.join(missing)}")
+
 
 def init_db() -> None:
-    import app.models  # noqa: F401  (register every table before create_all)
+    import app.models  # noqa: F401  (registers every table)
 
-    SQLModel.metadata.create_all(engine)
-    _sync_columns()
-    _upgrade_existing_schema()
-
-
-def _model_default(cls, column_name: str):
-    """The Python-side default a model declares for a field, used to backfill
-    a column added to an existing table."""
-    field = getattr(cls, "model_fields", {}).get(column_name)
-    if field is None:
-        return None
-    if field.default_factory is not None:
-        return field.default_factory()
-    if field.default is PydanticUndefined:
-        return None
-    return field.default
-
-
-def _sync_columns() -> None:
-    """create_all creates missing tables but never alters existing ones. Add
-    any column a model gained since the database was created (backfilled
-    with the model's default), and on Postgres add new members to native
-    enum types. Lightweight stand-in for migrations: additive changes only."""
-    insp = inspect(engine)
-    postgres = engine.dialect.name == "postgresql"
-    for mapper in SQLModel._sa_registry.mappers:
-        cls, table = mapper.class_, mapper.local_table
-        if not insp.has_table(table.name):
-            continue
-        existing = {c["name"] for c in insp.get_columns(table.name)}
-        for column in table.columns:
-            if column.name in existing:
-                continue
-            value = _model_default(cls, column.name)
-            with engine.begin() as conn:
-                if postgres and isinstance(column.type, sa.Enum):
-                    column.type.create(conn, checkfirst=True)
-                ddl = column.type.compile(dialect=engine.dialect)
-                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl}'))
-                if value is not None:
-                    if isinstance(column.type, sa.JSON) and not isinstance(value, (dict, list)):
-                        value = json.loads(value)
-                    conn.execute(table.update().values({column.name: value}))
-        if postgres:
-            _extend_pg_enums(table)
-
-
-def _extend_pg_enums(table: sa.Table) -> None:
-    for column in table.columns:
-        if not isinstance(column.type, sa.Enum) or not column.type.name:
-            continue
-        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            labels = set(
-                conn.execute(
-                    text("SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = :n"),
-                    {"n": column.type.name},
-                ).scalars()
-            )
-            for member in column.type.enums:
-                if member not in labels:
-                    conn.execute(text(f"ALTER TYPE \"{column.type.name}\" ADD VALUE IF NOT EXISTS '{member}'"))
+    run_migrations()
+    _upgrade_existing_data()
 
 
 # Old free-text participant types → the four SRS institution types (§10.1).
@@ -170,7 +159,20 @@ def _upgrade_compliance() -> None:
         session.commit()
 
 
-def _upgrade_existing_schema() -> None:
+def _reencrypt_legacy_secrets(session: Session) -> None:
+    from app.core import crypto
+    from app.models.integration import Integration
+
+    for integration in session.exec(select(Integration)).all():
+        for name in ("endpoint_url_encrypted", "credentials_encrypted"):
+            stored = getattr(integration, name)
+            plaintext = crypto.decrypt(stored) if crypto.is_legacy(stored) else ""
+            if plaintext:
+                setattr(integration, name, crypto.encrypt(plaintext))
+                session.add(integration)
+
+
+def _upgrade_existing_data() -> None:
     """Data fixes an older database needs. Every step is idempotent."""
     from app.models.enums import UserRole
     from app.models.participant import Participant
@@ -183,10 +185,7 @@ def _upgrade_existing_schema() -> None:
         for user in session.exec(select(User).where(User.role == UserRole.participant, User.is_active == True)).all():  # noqa: E712
             user.is_active = False
             session.add(user)
-        # The SRS defines three roles; the old Board viewer becomes Business.
-        for user in session.exec(select(User).where(User.role == UserRole.board)).all():
-            user.role = UserRole.business
-            session.add(user)
+        _reencrypt_legacy_secrets(session)
         for participant in session.exec(select(Participant)).all():
             canonical = _INSTITUTION_TYPE_ALIASES.get((participant.type or "").strip().lower())
             if canonical and participant.type != canonical:

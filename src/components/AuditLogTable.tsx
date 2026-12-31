@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Search, FileText, Download } from "lucide-react";
+import { ChainBadge } from "./ChainBadge";
 import { api, errorMessage, fieldErrors } from "@/lib/api";
 import { auditQueryString, useAuditActions, useAuditLog } from "@/lib/queries";
 import { Input } from "./ui/input";
@@ -69,6 +70,7 @@ export const AuditLogTable: React.FC<{
                   : `${rows.length} event${rows.length === 1 ? "" : "s"}`}
               </span>
             )}
+            <ChainBadge />
           </div>
           {canExport && (
             <button

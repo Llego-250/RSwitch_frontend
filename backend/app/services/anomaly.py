@@ -49,7 +49,7 @@ GENERATED, ACKNOWLEDGED, INVESTIGATING, RESOLVED, ESCALATED, CLOSED = (
 )
 STATUSES = [GENERATED, ACKNOWLEDGED, INVESTIGATING, RESOLVED, ESCALATED, CLOSED]
 
-# Moves a Business or Compliance user may make. Generated → Acknowledged →
+# Moves a Compliance user may make. Generated → Acknowledged →
 # Under Investigation → Resolved / Escalated → Closed: no skipping
 # Acknowledged (006a), no shortcut to Closed, and Closed is terminal (006c).
 # Escalated can go back to Under Investigation once a senior assigns it.
@@ -147,7 +147,7 @@ def transition(
     if to_status == INVESTIGATING:
         assignee = session.get(User, assignee_id) if assignee_id else actor
         if assignee is None or not assignee.is_active or not has_cap(assignee, "ai.alerts.transition"):
-            raise TransitionError(422, "Assign the investigation to an active Compliance or Business user.",
+            raise TransitionError(422, "Assign the investigation to an active Compliance user.",
                                   "assignee_id", "invalid")
         alert.assignee_id = assignee.id
         alert.assignee_name = assignee.full_name or assignee.email
@@ -356,7 +356,7 @@ def _raise_severity(alert: AnomalyAlert, f: Finding, now: datetime) -> str:
         extra = {"from": alert.status, "to": ESCALATED}
         alert.status = ESCALATED
         alert.status_changed_at = now
-    alert.notes = [*(alert.notes or []), _note(reason + " Senior Compliance and Business users notified.", **extra)]
+    alert.notes = [*(alert.notes or []), _note(reason + " Senior Compliance and Management users notified.", **extra)]
     return reason
 
 
@@ -451,10 +451,10 @@ def _record(session: Session, ctx: DetectionContext, findings: list[Finding]) ->
 
 
 def _notify_generated(session: Session, alert: AnomalyAlert, participant: str) -> None:
-    """SRS §13: AI alert generated → Business + Compliance users, in-app."""
+    """SRS §13: AI alert generated → Management + Compliance users, in-app."""
     notify.dispatch(
         session, "ai_alert_generated",
-        notify.users_with_roles(session, UserRole.compliance, UserRole.business),
+        notify.users_with_roles(session, UserRole.compliance, UserRole.management),
         f"AI alert ALT-{alert.id} ({alert.severity}): {alert.indicator}",
         f"{participant} — observed {alert.observed_value} against baseline {alert.baseline_value} ({alert.deviation}). "
         "Advisory: review and acknowledge in AI Decision Support.",
@@ -465,12 +465,12 @@ def _notify_generated(session: Session, alert: AnomalyAlert, participant: str) -
 
 
 def _senior_recipients(session: Session) -> list[User]:
-    # Per role, so a senior Compliance user doesn't hide Business seniors.
-    return notify.senior_users(session, UserRole.compliance) + notify.senior_users(session, UserRole.business)
+    # Per role, so a senior Compliance user doesn't hide Management seniors.
+    return notify.senior_users(session, UserRole.compliance) + notify.senior_users(session, UserRole.management)
 
 
 def _notify_escalated(session: Session, alert: AnomalyAlert, participant: str, reason: str, key: str) -> None:
-    """REQ-AI-006b / §9.3: senior Compliance and Business users."""
+    """REQ-AI-006b / §9.3: senior Compliance and Management users."""
     notify.dispatch(
         session, "ai_alert_escalated", _senior_recipients(session),
         f"AI alert ALT-{alert.id} escalated: {alert.indicator}",
@@ -495,7 +495,7 @@ def auto_escalate(session: Session, now: Optional[datetime] = None) -> int:
         since = alert.status_changed_at
         alert.notes = [*(alert.notes or []), _note(
             f"Auto-escalated: at Acknowledged for {waited.days} days without progressing (limit {days} days, "
-            "REQ-AI-006b). Senior Compliance and Business users notified.",
+            "REQ-AI-006b). Senior Compliance and Management users notified.",
             **{"from": ACKNOWLEDGED, "to": ESCALATED},
         )]
         alert.status = ESCALATED

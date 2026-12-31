@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from app.core.export import spreadsheet_safe
 from app.core.errors import problem, validation_error
 from app.core.permissions import require_cap
 from app.core.security import find_user_by_email, is_valid_email, normalize_email, unusable_password
@@ -320,6 +321,16 @@ def audit_actions(session: Session = Depends(get_session), _: User = Depends(req
     return sorted({a for a in session.exec(select(AuditEvent.action).distinct()).all() if a})
 
 
+@router.get("/audit-log/verify")
+def verify_audit(
+    anchor: str = Query("", max_length=64, description="A head hash saved earlier; it must still be in the chain."),
+    session: Session = Depends(get_session),
+    _: User = Depends(require_cap("audit.view", scope="audit:verify")),
+):
+    """§17.6.4: recompute the hash chain and report the first break."""
+    return audit.verify_chain(session, anchor)
+
+
 @router.get("/audit-log/export")
 def export_audit(
     request: Request,
@@ -336,10 +347,10 @@ def export_audit(
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["id", "timestamp_utc", "actor_email", "actor_name", "actor_role", "action", "resource",
-                     "ip_address", "user_agent", "status"])
+                     "ip_address", "user_agent", "status", "prev_hash", "event_hash"])
     for r in rows:
-        writer.writerow([r.id, r.timestamp.isoformat(), r.actor_email, r.actor_name, r.actor_role, r.action,
-                         _csv_safe(r.resource), r.ip_address, _csv_safe(r.user_agent), r.status])
+        writer.writerow([r.id, r.timestamp.isoformat(), spreadsheet_safe(r.actor_email), spreadsheet_safe(r.actor_name), r.actor_role, r.action,
+                         spreadsheet_safe(r.resource), r.ip_address, spreadsheet_safe(r.user_agent), r.status, r.prev_hash, r.event_hash])
     span = f"{date_from or 'start'}_to_{date_to or 'now'}"
     audit.record(session, "AUDIT_EXPORT", f"{len(rows)} events, {span}", user, request)
     return StreamingResponse(
@@ -347,11 +358,6 @@ def export_audit(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="rdip_audit_log_{span}.csv"'},
     )
-
-
-def _csv_safe(value: str) -> str:
-    """Neutralise spreadsheet formula injection (OWASP CSV injection)."""
-    return "'" + value if value and value[0] in "=+-@" else value
 
 
 # Earlier paths, kept for existing clients.

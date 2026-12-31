@@ -14,7 +14,7 @@ from typing import Optional
 from uuid import uuid4
 
 import bcrypt
-from fastapi import Depends, Request, Security, status
+from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy import func
@@ -39,7 +39,8 @@ oauth2_scheme = OAuth2PasswordBearer(
 api_key_scheme = APIKeyHeader(
     name="X-API-Key",
     auto_error=False,
-    description="An API key created under Settings → API keys. It acts as the user who created it.",
+    description="An API key created under Settings → API keys. It acts as the user who created it, "
+                "or only within its scopes when any were chosen.",
 )
 
 MFA_TOKEN_MINUTES = 5
@@ -56,6 +57,11 @@ IDLE_HEADER = "x-rdip-idle"
 ACTIVITY_WRITE_GRANULARITY = timedelta(seconds=15)
 
 SPECIAL_CHARS = "!@#$%^&*"  # §11.1
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Writes allowed to read-only roles: own account and inbox.
+SELF_SERVICE_PREFIXES = ("/auth/", "/notifications/")
+FORBIDDEN = "You do not have permission to perform this action."
 
 
 # ---- hashing ---------------------------------------------------------------
@@ -300,20 +306,48 @@ def _resolve_user(
             session.add(key)
             session.commit()
             user = session.get(User, key.user_id)
+            session.refresh(key)
+            session.expunge(key)
+            request.state.api_key = key
         request.state.user_session = None
     if user is None or not user.is_active:
         raise _unauthorized()
     return user
 
 
-def get_current_user(
+def granted_scopes(request: Request) -> Optional[frozenset[str]]:
+    """None for users and unrestricted keys."""
+    key = getattr(request.state, "api_key", None)
+    return frozenset(key.scopes) if key is not None and key.scopes else None
+
+
+def _refuse_scoped_key(request: Request) -> None:
+    if granted_scopes(request) is not None:
+        raise CodedHTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN, "insufficient_scope")
+
+
+def _enforce_read_only(request: Request, user: User) -> None:
+    if user.is_read_only and request.method not in SAFE_METHODS \
+            and not request.url.path.startswith(SELF_SERVICE_PREFIXES):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
+
+
+def get_principal(
     request: Request,
     token: Optional[str] = Depends(oauth2_scheme),
     x_api_key: Optional[str] = Security(api_key_scheme),
     session: Session = Depends(get_session),
 ) -> User:
-    """A fully signed-in user (full session or API key)."""
-    return _resolve_user(request, token, x_api_key, session, (SCOPE_ACCESS,))
+    """Use only through permissions.require_cap, which checks key scopes."""
+    user = _resolve_user(request, token, x_api_key, session, (SCOPE_ACCESS,))
+    _enforce_read_only(request, user)
+    return user
+
+
+def get_current_user(request: Request, user: User = Depends(get_principal)) -> User:
+    """A fully signed-in user (full session or unrestricted API key)."""
+    _refuse_scoped_key(request)
+    return user
 
 
 def get_enrolling_user(
@@ -324,4 +358,6 @@ def get_enrolling_user(
 ) -> User:
     """Also accepts the MFA-setup session — only for /auth/me, the MFA
     enrolment endpoints and logout."""
-    return _resolve_user(request, token, x_api_key, session, SESSION_SCOPES)
+    user = _resolve_user(request, token, x_api_key, session, SESSION_SCOPES)
+    _refuse_scoped_key(request)
+    return user

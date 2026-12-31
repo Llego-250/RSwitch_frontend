@@ -3,6 +3,7 @@
 // permissions); the UI never decides it on its own.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { extendedModulesEnabled } from "./routeAccess";
 
 export type ReportFormat = "pdf" | "xlsx" | "csv";
 export type RunStatus = "Queued" | "Running" | "Completed" | "Failed";
@@ -41,6 +42,11 @@ export interface ReportType {
   can_generate: boolean;
   can_view: boolean;
   can_schedule: boolean;
+  required_filters: FilterKey[];
+  /** One of the Option 1 audit reports. */
+  featured: boolean;
+  /** Belongs to a deferred module. */
+  extended: boolean;
 }
 
 export interface ReportCatalog {
@@ -137,10 +143,18 @@ export function compactFilters(filters: ReportFilters): ReportFilters {
 
 const KEY = ["reports"] as const;
 
+const enabledReports = (catalog: ReportCatalog): ReportCatalog => ({
+  ...catalog,
+  types: catalog.types
+    .filter((t) => extendedModulesEnabled || !t.extended)
+    .sort((a, b) => Number(b.featured) - Number(a.featured)),
+});
+
 export const useReportCatalog = () =>
   useQuery({
     queryKey: [...KEY, "types"],
     queryFn: () => api.get<ReportCatalog>("/reports/types"),
+    select: enabledReports,
   });
 
 /** History; polls while any run is still being generated (§17.3 queue). */

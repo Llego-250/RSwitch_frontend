@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlmodel import Session, select
 
 from tests.pipeline_support import (
-    BUSINESS,
+    MANAGEMENT,
     COMPLIANCE,
     GOOD_ROWS,
     TECHNICAL,
@@ -94,7 +94,7 @@ def test_job_lifecycle_queued_running_completed():
     assert job["status"] == "Completed" and job["progress"] == 100
     assert job["records_processed"] == 3 and job["error_count"] == 0 and job["started_at"] and job["duration_seconds"] is not None
     assert job["participant_name"] == participant["name"] and job["name"].startswith(participant["code"])
-    logs = _get(f"/pipelines/jobs/{job_id}/logs", BUSINESS)
+    logs = _get(f"/pipelines/jobs/{job_id}/logs", MANAGEMENT)
     steps = [line["step"] for line in logs]
     for step in ("Queue", "Extract", "Validate", "Transform", "Load"):
         assert step in steps, steps
@@ -111,8 +111,8 @@ def test_monitor_shows_no_row_values():
     job = wait_job(r.json()["job"]["id"])
     bad = upload(participant["id"], "bad.csv", csv_bytes(["SECRETTX993,2026-09-01,abc,POS"]), period="2026-07")
     assert bad.status_code == 422
-    text = client().get(f"/pipelines/jobs?participant_id={participant['id']}", headers=h(BUSINESS)).text
-    text += client().get(f"/pipelines/jobs/{job['id']}/logs", headers=h(BUSINESS)).text
+    text = client().get(f"/pipelines/jobs?participant_id={participant['id']}", headers=h(MANAGEMENT)).text
+    text += client().get(f"/pipelines/jobs/{job['id']}/logs", headers=h(MANAGEMENT)).text
     for value in ("SECRETTX99", "98765", "12345.67", "abc"):
         assert value not in text, value
 
@@ -200,7 +200,7 @@ def test_job_filters_are_server_side():
     wait_job(ok["id"])
     other, _, _ = setup_manual()
     wait_job(upload(other["id"], "ok.csv", csv_bytes(GOOD_ROWS)).json()["job"]["id"])
-    mine = _get(f"/pipelines/jobs?participant_id={participant['id']}", BUSINESS)
+    mine = _get(f"/pipelines/jobs?participant_id={participant['id']}", MANAGEMENT)
     assert [j["id"] for j in mine] == [ok["id"]]
     assert _get(f"/pipelines/jobs?participant_id={participant['id']}&status=Failed") == []
     assert all(j["status"] == "Completed" for j in _get("/pipelines/jobs?status=Completed"))
@@ -219,7 +219,7 @@ def test_cron_validation_and_due_config_enqueued_once():
     assert bad.status_code == 422 and bad.json()["detail"][0]["field"] == "schedule_cron"
     assert c.post("/pipelines/configs", headers=h(TECHNICAL),
                   json={"name": "x", "integration_id": manual["id"], "schedule_cron": "0 2 * * *"}).status_code == 422
-    preview = _get("/pipelines/cron-preview?expr=*/15+*+*+*+*", BUSINESS)
+    preview = _get("/pipelines/cron-preview?expr=*/15+*+*+*+*", MANAGEMENT)
     assert preview["valid"] and len(preview["next_runs"]) == 3
     assert not _get("/pipelines/cron-preview?expr=nonsense")["valid"]
     r = c.post("/pipelines/configs", headers=h(TECHNICAL), json={"name": "Nightly pull", "integration_id": feed["id"], "schedule_cron": "30 1 * * *"})
@@ -270,16 +270,16 @@ def test_retention_purge_keeps_last_90_days():
         assert s.exec(select(PipelineLog).where(PipelineLog.job_id == ids["recent"])).first() is not None
     c = client()
     assert c.put("/pipelines/settings", json={"log_retention_days": 60}, headers=h(TECHNICAL)).status_code == 422
-    assert c.put("/pipelines/settings", json={"log_retention_days": 120}, headers=h(BUSINESS)).status_code == 403
+    assert c.put("/pipelines/settings", json={"log_retention_days": 120}, headers=h(MANAGEMENT)).status_code == 403
     r = c.put("/pipelines/settings", json={"log_retention_days": 120}, headers=h(TECHNICAL))
     assert r.status_code == 200 and r.json()["log_retention_days"] == 120
     assert c.put("/pipelines/settings", json={"log_retention_days": 90}, headers=h(TECHNICAL)).status_code == 200
 
 
-def test_pipeline_manage_forbidden_for_business_and_compliance():
+def test_pipeline_manage_forbidden_for_management_and_compliance():
     c = client()
     job_id = _get("/pipelines/jobs?limit=1")[0]["id"]
-    for email in (BUSINESS, COMPLIANCE):
+    for email in (MANAGEMENT, COMPLIANCE):
         assert c.post(f"/pipelines/jobs/{job_id}/stop", headers=h(email)).status_code == 403
         assert c.post(f"/pipelines/jobs/{job_id}/reprocess", headers=h(email)).status_code == 403
         assert c.post("/pipelines/configs", json={"name": "x", "integration_id": 1, "schedule_cron": "0 2 * * *"},
@@ -387,7 +387,7 @@ def test_pipeline_applies_active_published_version_not_draft():
 
 def test_mapping_is_technical_only():
     c = client()
-    for email in (BUSINESS, COMPLIANCE):
+    for email in (MANAGEMENT, COMPLIANCE):
         assert c.get("/integrations/mappings", headers=h(email)).status_code == 403
         assert c.get("/integrations/mappings/standards", headers=h(email)).status_code == 403
         assert c.post("/integrations/mappings", json={"name": "x"}, headers=h(email)).status_code == 403

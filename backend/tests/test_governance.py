@@ -36,8 +36,8 @@ from app.services import governance_jobs  # noqa: E402
 
 COMPLIANCE = "compliance@rswitch.rw"
 COMPLIANCE_LEAD = "compliance.lead@rswitch.rw"
-BUSINESS = "business@rswitch.rw"
-BUSINESS_LEAD = "business.lead@rswitch.rw"
+MANAGEMENT = "management@rswitch.rw"
+MANAGEMENT_LEAD = "management.lead@rswitch.rw"
 TECHNICAL = "admin@rswitch.rw"
 
 PDF_BYTES = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
@@ -70,6 +70,11 @@ def auth(email: str) -> dict:
     if email not in _tokens:
         _tokens[email] = create_access_token(email)
     return {"Authorization": f"Bearer {_tokens[email]}"}
+
+
+def user_name(email: str) -> str:
+    with Session(engine) as session:
+        return session.exec(select(User).where(User.email == email)).one().full_name
 
 
 def user_id(email: str) -> int:
@@ -118,22 +123,22 @@ def field_error(response) -> dict:
 # ---- REQ-GOV-011 permissions ---------------------------------------------------
 
 def test_view_roles_can_read_but_not_manage():
-    for email in (COMPLIANCE, BUSINESS, TECHNICAL):
+    for email in (COMPLIANCE, MANAGEMENT, TECHNICAL):
         for path in ("/governance/committees", "/governance/documents", "/governance/meetings",
                      "/governance/action-items", "/governance/action-items/overdue", "/governance/directory"):
             r = client().get(path, headers=auth(email))
             assert r.status_code == 200, (email, path, r.text)
     committee = new_committee()
-    for email in (BUSINESS, TECHNICAL):
+    for email in (MANAGEMENT, TECHNICAL):
         r = client().post("/governance/committees", json={"name": f"X {uuid4().hex}", "type": "Board"}, headers=auth(email))
         assert r.status_code == 403
         assert r.json()["detail"] == "You do not have permission to perform this action."
         assert upload(committee["id"], as_user=email).status_code == 403
         r = client().post("/governance/meetings", json={"committee_id": committee["id"], "scheduled_at": "2030-01-01T08:00:00Z",
-                                                        "agenda": "x", "attendee_user_ids": [user_id(BUSINESS)]}, headers=auth(email))
+                                                        "agenda": "x", "attendee_user_ids": [user_id(MANAGEMENT)]}, headers=auth(email))
         assert r.status_code == 403
         r = client().post("/governance/action-items", json={"description": "x", "committee_id": committee["id"],
-                                                            "owner_user_id": user_id(BUSINESS),
+                                                            "owner_user_id": user_id(TECHNICAL),
                                                             "due_date": str(today() + timedelta(days=3))}, headers=auth(email))
         assert r.status_code == 403
 
@@ -144,7 +149,7 @@ def test_committee_membership_register():
     committee = new_committee(chair=TECHNICAL)
     cid = committee["id"]
     assert committee["chair"]["email"] == TECHNICAL
-    staff = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(BUSINESS), "role": "Secretary"},
+    staff = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(MANAGEMENT), "role": "Secretary"},
                           headers=auth(COMPLIANCE))
     assert staff.status_code == 201, staff.text
     rep = client().post(
@@ -155,7 +160,7 @@ def test_committee_membership_register():
     assert rep.status_code == 201, rep.text
     assert rep.json()["kind"] == "representative" and rep.json()["institution"] == "Kivu Commercial Bank"
     # Duplicate, chair-as-member and invalid email are refused.
-    dup = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(BUSINESS)}, headers=auth(COMPLIANCE))
+    dup = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(MANAGEMENT)}, headers=auth(COMPLIANCE))
     assert dup.status_code == 409
     chair = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(TECHNICAL)}, headers=auth(COMPLIANCE))
     assert chair.status_code == 409
@@ -164,9 +169,9 @@ def test_committee_membership_register():
                         headers=auth(COMPLIANCE))
     assert bad.status_code == 422 and field_error(bad)["field"] == "email"
 
-    listed = next(c for c in client().get("/governance/committees", headers=auth(BUSINESS)).json() if c["id"] == cid)
+    listed = next(c for c in client().get("/governance/committees", headers=auth(MANAGEMENT)).json() if c["id"] == cid)
     assert listed["staff_count"] == 1 and listed["representative_count"] == 1
-    assert listed["is_member"] is True  # business@ sits on it
+    assert listed["is_member"] is True  # management@ sits on it
 
     r = client().delete(f"/governance/committees/{cid}/members/{rep.json()['id']}", headers=auth(COMPLIANCE))
     assert r.status_code == 200
@@ -215,15 +220,15 @@ def test_document_versions_keep_old_downloadable():
         files={"file": ("again.pdf", io.BytesIO(PDF_BYTES), "application/pdf")}, headers=auth(COMPLIANCE),
     )
     assert dup.status_code == 409
-    listed = [d for d in client().get(f"/governance/documents?committee_id={cid}", headers=auth(BUSINESS)).json()]
+    listed = [d for d in client().get(f"/governance/documents?committee_id={cid}", headers=auth(MANAGEMENT)).json()]
     assert len(listed) == 1
     assert listed[0]["version"] == "v1.1" and [v["version"] for v in listed[0]["versions"]] == ["v1.0"]
-    old = client().get(f"/governance/documents/{first['id']}/download", headers=auth(BUSINESS))
+    old = client().get(f"/governance/documents/{first['id']}/download", headers=auth(MANAGEMENT))
     assert old.status_code == 200 and old.content == PDF_BYTES
 
 
 def test_restricted_document_visibility():
-    committee = new_committee(chair=BUSINESS_LEAD, kind="Board")
+    committee = new_committee(chair=MANAGEMENT_LEAD, kind="Board")
     cid = committee["id"]
     r = client().post(f"/governance/committees/{cid}/members", json={"user_id": user_id(TECHNICAL)}, headers=auth(COMPLIANCE))
     assert r.status_code == 201
@@ -233,21 +238,21 @@ def test_restricted_document_visibility():
     def ids(email):
         return {d["id"] for d in client().get("/governance/documents", headers=auth(email)).json()}
 
-    # Non-member (business@): the restricted document does not exist for them.
-    assert secret["id"] not in ids(BUSINESS) and public["id"] in ids(BUSINESS)
-    assert client().get(f"/governance/documents/{secret['id']}/download", headers=auth(BUSINESS)).status_code == 404
-    # Member (admin@), chair (business.lead@) and governance manager (compliance@) see it.
-    for email in (TECHNICAL, BUSINESS_LEAD, COMPLIANCE):
+    # Non-member (management@): the restricted document does not exist for them.
+    assert secret["id"] not in ids(MANAGEMENT) and public["id"] in ids(MANAGEMENT)
+    assert client().get(f"/governance/documents/{secret['id']}/download", headers=auth(MANAGEMENT)).status_code == 404
+    # Member (admin@), chair (management.lead@) and governance manager (compliance@) see it.
+    for email in (TECHNICAL, MANAGEMENT_LEAD, COMPLIANCE):
         assert secret["id"] in ids(email), email
         assert client().get(f"/governance/documents/{secret['id']}/download", headers=auth(email)).status_code == 200
     # Committee document count reflects only what the viewer may see.
     count = {e: next(c for c in client().get("/governance/committees", headers=auth(e)).json() if c["id"] == cid)["document_count"]
-             for e in (BUSINESS, TECHNICAL)}
-    assert count == {BUSINESS: 1, TECHNICAL: 2}
+             for e in (MANAGEMENT, TECHNICAL)}
+    assert count == {MANAGEMENT: 1, TECHNICAL: 2}
     # Making a document Restricted later hides every version of it.
     r = client().patch(f"/governance/documents/{public['id']}", json={"access_level": "Restricted"}, headers=auth(COMPLIANCE))
     assert r.status_code == 200
-    assert public["id"] not in ids(BUSINESS)
+    assert public["id"] not in ids(MANAGEMENT)
 
 
 # ---- REQ-GOV-004 / 005, §6.3 meetings -----------------------------------------------------
@@ -261,12 +266,12 @@ def test_meeting_invites_minutes_and_decisions():
                         headers=auth(COMPLIANCE)).json()
     when = (datetime.utcnow() + timedelta(days=10)).replace(microsecond=0)
     missing = client().post("/governance/meetings", json={"committee_id": cid, "scheduled_at": when.isoformat() + "Z", "agenda": "",
-                                                          "attendee_user_ids": [user_id(BUSINESS)]}, headers=auth(COMPLIANCE))
+                                                          "attendee_user_ids": [user_id(MANAGEMENT)]}, headers=auth(COMPLIANCE))
     assert missing.status_code == 422 and field_error(missing)["field"] == "agenda"
     created = client().post(
         "/governance/meetings",
         json={"title": "Test steering session", "committee_id": cid, "scheduled_at": when.isoformat() + "Z",
-              "agenda": "1. Scorecard\n2. AOB", "attendee_user_ids": [user_id(BUSINESS)], "attendee_member_ids": [rep["id"]]},
+              "agenda": "1. Scorecard\n2. AOB", "attendee_user_ids": [user_id(MANAGEMENT)], "attendee_member_ids": [rep["id"]]},
         headers=auth(COMPLIANCE),
     )
     assert created.status_code == 201, created.text
@@ -275,11 +280,11 @@ def test_meeting_invites_minutes_and_decisions():
     key = f"gov-meeting:{meeting['id']}:invite:{when.isoformat()}"
     with Session(engine) as session:
         assert session.exec(select(Notification).where(Notification.dedupe_key == key,
-                                                       Notification.user_id == user_id(BUSINESS))).first()
+                                                       Notification.user_id == user_id(MANAGEMENT))).first()
         assert session.exec(select(EmailOutbox).where(EmailOutbox.dedupe_key == key, EmailOutbox.to_address == rep_email)).first()
     # Re-saving the same attendees doesn't re-invite anyone.
     r = client().put(f"/governance/meetings/{meeting['id']}",
-                     json={"attendee_user_ids": [user_id(BUSINESS)], "attendee_member_ids": [rep["id"]]}, headers=auth(COMPLIANCE))
+                     json={"attendee_user_ids": [user_id(MANAGEMENT)], "attendee_member_ids": [rep["id"]]}, headers=auth(COMPLIANCE))
     assert r.status_code == 200
     with Session(engine) as session:
         assert len(session.exec(select(Notification).where(Notification.dedupe_key == key)).all()) == 1
@@ -288,7 +293,7 @@ def test_meeting_invites_minutes_and_decisions():
     # After the meeting: minutes uploaded and linked (§6.3 step 2) ...
     minutes = upload(cid, title="Minutes — test session", category="Minutes", meeting_id=meeting["id"])
     assert minutes.status_code == 201, minutes.text
-    detail = client().get(f"/governance/meetings/{meeting['id']}", headers=auth(BUSINESS)).json()
+    detail = client().get(f"/governance/meetings/{meeting['id']}", headers=auth(MANAGEMENT)).json()
     assert detail["minutes"]["id"] == minutes.json()["id"]
     assert [d["id"] for d in detail["documents"]] == [minutes.json()["id"]]
     # ... decisions recorded via PUT (§19.5) ...
@@ -307,10 +312,10 @@ def test_meeting_invites_minutes_and_decisions():
     v2 = client().post(f"/governance/documents/{minutes.json()['id']}/versions", data={"version": "v1.1"},
                        files={"file": ("minutes-v1.1.pdf", io.BytesIO(PDF_BYTES), "application/pdf")}, headers=auth(COMPLIANCE))
     assert v2.status_code == 201
-    detail = client().get(f"/governance/meetings/{meeting['id']}", headers=auth(BUSINESS)).json()
+    detail = client().get(f"/governance/meetings/{meeting['id']}", headers=auth(MANAGEMENT)).json()
     assert detail["minutes"]["id"] == v2.json()["id"] and detail["minutes"]["version"] == "v1.1"
-    # Business users can't edit meetings.
-    assert client().put(f"/governance/meetings/{meeting['id']}", json={"agenda": "x"}, headers=auth(BUSINESS)).status_code == 403
+    # Management users can't edit meetings.
+    assert client().put(f"/governance/meetings/{meeting['id']}", json={"agenda": "x"}, headers=auth(MANAGEMENT)).status_code == 403
     # Rescheduling notifies the invitees again.
     later = when + timedelta(days=1)
     client().put(f"/governance/meetings/{meeting['id']}", json={"scheduled_at": later.isoformat() + "Z"}, headers=auth(COMPLIANCE))
@@ -320,9 +325,9 @@ def test_meeting_invites_minutes_and_decisions():
     # A representative who has since left the committee stays on the record.
     client().delete(f"/governance/committees/{cid}/members/{rep['id']}", headers=auth(COMPLIANCE))
     r = client().put(f"/governance/meetings/{meeting['id']}",
-                     json={"attendee_user_ids": [user_id(BUSINESS)], "attendee_member_ids": [rep["id"]]}, headers=auth(COMPLIANCE))
+                     json={"attendee_user_ids": [user_id(MANAGEMENT)], "attendee_member_ids": [rep["id"]]}, headers=auth(COMPLIANCE))
     assert r.status_code == 200, r.text
-    assert sorted(a["name"] for a in r.json()["attendees"]) == ["Akagera Rep", "Business Analyst"]
+    assert sorted(a["name"] for a in r.json()["attendees"]) == ["Akagera Rep", "Management Viewer"]
 
 
 def test_meeting_calendar_range():
@@ -332,9 +337,9 @@ def test_meeting_calendar_range():
                                                     "agenda": "Calendar check", "attendee_user_ids": [user_id(COMPLIANCE)]},
                       headers=auth(COMPLIANCE))
     assert r.status_code == 201
-    march = client().get("/governance/meetings?start=2031-03-01&end=2031-03-31", headers=auth(BUSINESS)).json()
+    march = client().get("/governance/meetings?start=2031-03-01&end=2031-03-31", headers=auth(MANAGEMENT)).json()
     assert r.json()["id"] in [m["id"] for m in march]
-    april = client().get("/governance/meetings?start=2031-04-01&end=2031-04-30", headers=auth(BUSINESS)).json()
+    april = client().get("/governance/meetings?start=2031-04-01&end=2031-04-30", headers=auth(MANAGEMENT)).json()
     assert r.json()["id"] not in [m["id"] for m in april]
 
 
@@ -344,16 +349,16 @@ def test_action_item_status_rules():
     cid = new_committee()["id"]
     due = str(today() + timedelta(days=10))
     past = client().post("/governance/action-items", json={"description": "x", "committee_id": cid,
-                                                           "owner_user_id": user_id(BUSINESS), "due_date": str(today() - timedelta(days=1))},
+                                                           "owner_user_id": user_id(TECHNICAL), "due_date": str(today() - timedelta(days=1))},
                          headers=auth(COMPLIANCE))
     assert past.status_code == 422 and field_error(past)["field"] == "due_date"
-    both = client().post("/governance/action-items", json={"description": "x", "committee_id": cid, "owner_user_id": user_id(BUSINESS),
+    both = client().post("/governance/action-items", json={"description": "x", "committee_id": cid, "owner_user_id": user_id(TECHNICAL),
                                                            "owner_participant_id": participant("KVU").id, "due_date": due},
                          headers=auth(COMPLIANCE))
     assert both.status_code == 422 and field_error(both)["field"] == "owner"
 
-    mine = client().post("/governance/action-items", json={"description": "Business-owned", "committee_id": cid,
-                                                           "owner_user_id": user_id(BUSINESS), "due_date": due},
+    mine = client().post("/governance/action-items", json={"description": "Staff-owned", "committee_id": cid,
+                                                           "owner_user_id": user_id(TECHNICAL), "due_date": due},
                          headers=auth(COMPLIANCE)).json()
     theirs = client().post("/governance/action-items", json={"description": "Institution-owned", "committee_id": cid,
                                                              "owner_participant_id": participant("KVU").id, "due_date": due},
@@ -363,19 +368,19 @@ def test_action_item_status_rules():
                                "email": participant("KVU").primary_contact_email}
 
     # The owner sees they can update it; other viewers can't.
-    listed = {a["id"]: a for a in client().get(f"/governance/action-items?committee_id={cid}", headers=auth(BUSINESS)).json()}
+    listed = {a["id"]: a for a in client().get(f"/governance/action-items?committee_id={cid}", headers=auth(TECHNICAL)).json()}
     assert listed[mine["id"]]["can_update_status"] is True and listed[theirs["id"]]["can_update_status"] is False
     # Owner: In Progress, then Completed (§6.3 step 6).
-    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "In Progress"}, headers=auth(BUSINESS))
+    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "In Progress"}, headers=auth(TECHNICAL))
     assert r.status_code == 200 and r.json()["status"] == "In Progress"
-    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "Completed"}, headers=auth(BUSINESS))
-    assert r.status_code == 200 and r.json()["status"] == "Completed" and r.json()["completed_by"] == "Business Analyst"
+    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "Completed"}, headers=auth(TECHNICAL))
+    assert r.status_code == 200 and r.json()["status"] == "Completed" and r.json()["completed_by"] == user_name(TECHNICAL)
     # Owner may not edit anything but status.
-    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "Open", "due_date": due}, headers=auth(BUSINESS))
+    r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "Open", "due_date": due}, headers=auth(TECHNICAL))
     assert r.status_code == 403
-    # Business / Technical users who don't own it: read-only.
-    assert client().put(f"/governance/action-items/{theirs['id']}", json={"status": "Completed"}, headers=auth(BUSINESS)).status_code == 403
-    assert client().put(f"/governance/action-items/{mine['id']}", json={"status": "Open"}, headers=auth(TECHNICAL)).status_code == 403
+    # Management / Technical users who don't own it: read-only.
+    assert client().put(f"/governance/action-items/{theirs['id']}", json={"status": "Completed"}, headers=auth(TECHNICAL)).status_code == 403
+    assert client().put(f"/governance/action-items/{mine['id']}", json={"status": "Open"}, headers=auth(MANAGEMENT)).status_code == 403
     # Overdue is system-managed.
     r = client().put(f"/governance/action-items/{theirs['id']}", json={"status": "Overdue"}, headers=auth(COMPLIANCE))
     assert r.status_code == 422 and field_error(r)["rule"] == "system_managed"
@@ -385,7 +390,7 @@ def test_action_item_status_rules():
     r = client().put(f"/governance/action-items/{mine['id']}", json={"status": "Open"}, headers=auth(COMPLIANCE))
     assert r.status_code == 200 and r.json()["status"] == "Open"
     with Session(engine) as session:
-        actions = set(session.exec(select(AuditEvent.action).where(AuditEvent.resource.contains("Business-owned"))).all())
+        actions = set(session.exec(select(AuditEvent.action).where(AuditEvent.resource.contains("Staff-owned"))).all())
     assert {"GOV_ACTION_ITEM_CREATE", "GOV_ACTION_ITEM_STATUS"} <= actions
 
 
@@ -409,9 +414,9 @@ def _insert_item(committee_id: int, due_in: int, *, owner_email=None, owner_code
 def test_overdue_dashboard_grouped_by_committee():
     a = new_committee()
     b = new_committee(kind="Operational Working Group")
-    late = [_insert_item(a["id"], -3, owner_email=BUSINESS), _insert_item(a["id"], -9, owner_code="NYM"),
+    late = [_insert_item(a["id"], -3, owner_email=MANAGEMENT), _insert_item(a["id"], -9, owner_code="NYM"),
             _insert_item(b["id"], -1, owner_email=COMPLIANCE, status="In Progress")]
-    _insert_item(a["id"], 4, owner_email=BUSINESS)  # not overdue
+    _insert_item(a["id"], 4, owner_email=MANAGEMENT)  # not overdue
     groups = {g["committee_id"]: g for g in client().get("/governance/action-items/overdue", headers=auth(TECHNICAL)).json()}
     assert groups[a["id"]]["count"] == 2 and groups[b["id"]]["count"] == 1
     assert [i["id"] for i in groups[a["id"]]["items"]] == [late[1], late[0]]  # most overdue first
@@ -431,18 +436,18 @@ def _deliveries(key_prefix: str) -> tuple[list[Notification], list[EmailOutbox]]
 
 def test_reminders_and_overdue_escalation_with_dedupe():
     cid = new_committee(chair=COMPLIANCE_LEAD)["id"]
-    seven = _insert_item(cid, 7, owner_email=BUSINESS)
+    seven = _insert_item(cid, 7, owner_email=MANAGEMENT)
     one = _insert_item(cid, 1, owner_code="KVU")
     late = _insert_item(cid, -1, owner_email=TECHNICAL)
-    fresh = _insert_item(cid, 5, owner_email=BUSINESS, created_days_ago=0)  # created after its 7-day mark
+    fresh = _insert_item(cid, 5, owner_email=MANAGEMENT, created_days_ago=0)  # created after its 7-day mark
 
     for _ in range(2):  # the second tick must not repeat anything
         with Session(engine) as session:
             governance_jobs.run(session)
 
         notes, mails = _deliveries(f"gov-action:{seven}:")
-        assert [(n.event, n.user_id) for n in notes] == [("action_item_due_7d", user_id(BUSINESS))]
-        assert [(m.event, m.to_address) for m in mails] == [("action_item_due_7d", BUSINESS)]
+        assert [(n.event, n.user_id) for n in notes] == [("action_item_due_7d", user_id(MANAGEMENT))]
+        assert [(m.event, m.to_address) for m in mails] == [("action_item_due_7d", MANAGEMENT)]
         assert notes[0].title == "Action item due in 7 days"
 
         notes, mails = _deliveries(f"gov-action:{one}:")
@@ -465,7 +470,7 @@ def test_reminders_and_overdue_escalation_with_dedupe():
 
 def test_overdue_reverts_when_due_date_extended():
     cid = new_committee()["id"]
-    item_id = _insert_item(cid, -2, owner_email=BUSINESS, status="In Progress")
+    item_id = _insert_item(cid, -2, owner_email=MANAGEMENT, status="In Progress")
     with Session(engine) as session:
         governance_jobs.run(session)
         assert session.get(ActionItem, item_id).status == "Overdue"
@@ -476,7 +481,7 @@ def test_overdue_reverts_when_due_date_extended():
 
 def test_legacy_rows_are_linked():
     with Session(engine) as session:
-        legacy = ActionItem(description=f"Legacy {uuid4().hex[:6]}", owner="Business Analyst", committee="Board",
+        legacy = ActionItem(description=f"Legacy {uuid4().hex[:6]}", owner="Management Viewer", committee="Board",
                             due_date=governance_jobs.org_today(session) + timedelta(days=30), completed=True)
         session.add(legacy)
         session.commit()
@@ -484,7 +489,7 @@ def test_legacy_rows_are_linked():
         session.refresh(legacy)
         board = session.get(GovernanceCommittee, legacy.committee_id)
         assert board.name == "Board of Directors"
-        assert legacy.owner_user_id == session.exec(select(User).where(User.email == BUSINESS)).one().id
+        assert legacy.owner_user_id == session.exec(select(User).where(User.email == MANAGEMENT)).one().id
         assert legacy.status == "Completed"
 
 

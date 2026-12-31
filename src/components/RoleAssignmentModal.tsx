@@ -5,10 +5,10 @@ import type { BackendRole } from "@/lib/types";
 import { errorMessage } from "@/lib/api";
 import { Button } from "./ui/button";
 
-// The three roles of SRS §4.1, as the backend names them.
+// Assignable roles, as the backend names them.
 export const BACKEND_ROLE: Record<Role, BackendRole> = {
   compliance: "Compliance",
-  business: "Business",
+  management: "Management",
   technical: "Technical / Admin",
 };
 

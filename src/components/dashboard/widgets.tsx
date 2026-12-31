@@ -268,7 +268,7 @@ export function RecentActivity({ data }: { data: ActivityData }) {
   );
 }
 
-// ---- §15.2 Business -------------------------------------------------------------------------
+// ---- §15.2 Management -------------------------------------------------------------------------
 
 export function IntegrationHealth({ data }: { data: HealthData }) {
   const others = Object.entries(data.by_status).filter(

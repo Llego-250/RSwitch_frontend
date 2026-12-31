@@ -2,7 +2,7 @@
 its cycles, submission review, the deadline calendar, incidents with
 remediation actions, and the read models other modules build on.
 
-Compliance manages (compliance.manage); Business and Technical/Admin view
+Compliance manages (compliance.manage); Management and Technical/Admin view
 (§12.1). Compliance and Technical/Admin upload on a participant's behalf
 (compliance.upload). The lifecycle rules live in app.services.compliance and
 app.services.incidents."""
@@ -30,6 +30,8 @@ from app.services import audit, compliance as svc, incidents as inc_svc
 router = APIRouter(prefix="/compliance", tags=["Compliance"])
 
 view = require_cap("compliance.view")
+# Also open to automation keys.
+feed = require_cap("compliance.view", scope="compliance:read")
 manage = require_cap("compliance.manage")
 upload = require_cap("compliance.upload")
 
@@ -114,7 +116,8 @@ def options(participant_id: Optional[int] = None, session: Session = Depends(get
 def staff(session: Session = Depends(get_session), _: User = Depends(view)):
     """Active RSwitch staff who can own an incident or a remediation action."""
     users = session.exec(select(User).where(User.is_active == True, User.pending_invite == False).order_by(User.full_name)).all()  # noqa: E712
-    return [{"id": u.id, "name": _name(u), "email": u.email, "role": u.role.value, "is_senior": u.is_senior} for u in users]
+    return [{"id": u.id, "name": _name(u), "email": u.email, "role": u.role.value, "is_senior": u.is_senior}
+            for u in users if not u.is_read_only]
 
 
 # ---- Compliance Register (REQ-COMP-001/002, §10.3, §11.4) --------------------
@@ -459,7 +462,7 @@ def review_queue(participant_id: Optional[int] = None, session: Session = Depend
 
 @router.get("/calendar")
 def calendar(days: int = svc.CALENDAR_DAYS, participant_id: Optional[int] = None, session: Session = Depends(get_session),
-             _: User = Depends(view)):
+             _: User = Depends(feed)):
     """Every deadline in the next `days` days (default 90, REQ-COMP-004)
     plus everything Overdue, which the page shows in red (REQ-COMP-005)."""
     days = max(1, min(days, 366))
@@ -476,7 +479,7 @@ def calendar(days: int = svc.CALENDAR_DAYS, participant_id: Optional[int] = None
 # ---- documents (REQ-COMP-001) -----------------------------------------------
 
 @router.get("/documents")
-def documents(participant_id: Optional[int] = None, session: Session = Depends(get_session), _: User = Depends(view)):
+def documents(participant_id: Optional[int] = None, session: Session = Depends(get_session), _: User = Depends(feed)):
     """Required documents per participant with expiry status and the
     register entry that tracks each."""
     return svc.document_rows(session, participant_id)

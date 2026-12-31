@@ -58,11 +58,11 @@ def client() -> TestClient:
 
 
 def user(kind: str) -> User:
-    """compliance | business | technical | senior_compliance | senior_business."""
+    """compliance | management | technical | senior_compliance | senior_management."""
     client()  # app startup creates the tables on a fresh database
     if kind not in _users:
-        role = {"compliance": UserRole.compliance, "business": UserRole.business, "technical": UserRole.technical,
-                "senior_compliance": UserRole.compliance, "senior_business": UserRole.business}[kind]
+        role = {"compliance": UserRole.compliance, "management": UserRole.management, "technical": UserRole.technical,
+                "senior_compliance": UserRole.compliance, "senior_management": UserRole.management}[kind]
         email = f"ai-{kind}-{uuid4().hex[:8]}@rswitch.rw"
         with Session(engine) as s:
             u = User(email=email, full_name=f"AI test {kind}", role=role, hashed_password=hash_password("Strong-Pass-2026!"),
@@ -219,20 +219,21 @@ def test_every_transition_needs_a_note_and_is_logged():
         r = move(a.id, anomaly.ACKNOWLEDGED, note=blank)
         assert r.status_code == 422
         assert r.json()["detail"][0]["field"] == "note"
-    r = move(a.id, anomaly.ACKNOWLEDGED, note="Awareness note", kind="business")
+    r = move(a.id, anomaly.ACKNOWLEDGED, note="Awareness note", kind="senior_compliance")
     assert r.status_code == 200
     entry = r.json()["notes"][-1]
     assert entry["text"] == "Awareness note" and entry["from"] == "Generated" and entry["to"] == "Acknowledged"
-    assert entry["user_id"] == user("business").id and entry["user"] == user("business").full_name and entry["date"]
+    assert entry["user_id"] == user("senior_compliance").id and entry["user"] == user("senior_compliance").full_name and entry["date"]
 
 
 def test_investigation_is_assigned_to_a_user():
     a = make_alert(make_participant(1, prefix="AS"), anomaly.ACKNOWLEDGED)
-    r = move(a.id, anomaly.INVESTIGATING, assignee_id=user("technical").id)
-    assert r.status_code == 422 and r.json()["detail"][0]["field"] == "assignee_id"
-    r = move(a.id, anomaly.INVESTIGATING, assignee_id=user("business").id)
+    for kind in ("technical", "management"):
+        r = move(a.id, anomaly.INVESTIGATING, assignee_id=user(kind).id)
+        assert r.status_code == 422 and r.json()["detail"][0]["field"] == "assignee_id"
+    r = move(a.id, anomaly.INVESTIGATING, assignee_id=user("senior_compliance").id)
     assert r.status_code == 200
-    assert r.json()["assignee_id"] == user("business").id
+    assert r.json()["assignee_id"] == user("senior_compliance").id
     b = make_alert(make_participant(1, prefix="AS"), anomaly.ACKNOWLEDGED)
     r = move(b.id, anomaly.INVESTIGATING, kind="compliance")  # defaults to the acting user
     assert r.json()["assignee_id"] == user("compliance").id
@@ -256,21 +257,22 @@ def test_closed_alert_is_read_only():
         r = move(a.id, target, resolution_summary=SUMMARY)
         assert r.status_code == 409, r.text
         assert "cannot be reopened" in r.json()["detail"]
-    detail = client().get(f"/alerts/{a.id}", headers=auth("business")).json()
+    detail = client().get(f"/alerts/{a.id}", headers=auth("management")).json()
     assert detail["status"] == "Closed" and detail["allowed_next"] == []
 
 
-def test_technical_cannot_transition_but_can_view():
+def test_technical_and_management_cannot_transition_but_can_view():
     a = make_alert(make_participant(1, prefix="TQ"), anomaly.GENERATED)
+    assert move(a.id, anomaly.ACKNOWLEDGED, kind="management").status_code == 403
     r = move(a.id, anomaly.ACKNOWLEDGED, kind="technical")
     assert r.status_code == 403
     assert r.json()["detail"] == "You do not have permission to perform this action."
-    for kind in ("compliance", "business", "technical"):
+    for kind in ("compliance", "management", "technical"):
         for path in ("/alerts", f"/alerts/{a.id}", "/alerts/engine", "/alerts/priority", "/alerts/trends"):
             assert client().get(path, headers=auth(kind)).status_code == 200, (kind, path)
-    # "Run scan now" is ai.manage — Business only (SRS §12.1).
-    assert client().post("/alerts/detect", headers=auth("business")).status_code == 200
-    for kind in ("compliance", "technical"):
+    # "Run scan now" is ai.manage — Compliance only.
+    assert client().post("/alerts/detect", headers=auth("compliance")).status_code == 200
+    for kind in ("management", "technical"):
         assert client().post("/alerts/detect", headers=auth(kind)).status_code == 403
 
 
@@ -293,18 +295,18 @@ def test_alert_has_srs_fields_and_drilldown():
     assert all("errors" not in s for s in d["sources"])  # aggregate metadata only
 
 
-def test_generated_alert_notifies_business_and_compliance():
-    for kind in ("compliance", "business", "technical"):
+def test_generated_alert_notifies_management_and_compliance():
+    for kind in ("compliance", "management", "technical"):
         user(kind)
     p = make_participant(5, prefix="NG", failures=(0,))
     detect()
     [a] = [x for x in alerts_for(p) if x.indicator_code == "validation_failure_rate"]
     link = f"/ai?alert={a.id}"
     assert len(notifications(user("compliance"), "ai_alert_generated", link)) == 1
-    assert len(notifications(user("business"), "ai_alert_generated", link)) == 1
+    assert len(notifications(user("management"), "ai_alert_generated", link)) == 1
     assert notifications(user("technical"), "ai_alert_generated", link) == []
     detect()  # a re-scan never notifies twice
-    assert len(notifications(user("business"), "ai_alert_generated", link)) == 1
+    assert len(notifications(user("management"), "ai_alert_generated", link)) == 1
 
 
 def test_recurrence_after_closure_creates_new_alert():
@@ -329,7 +331,7 @@ def test_recurrence_after_closure_creates_new_alert():
 
 
 def test_open_alert_absorbs_new_evidence_and_escalates_when_worse():
-    senior_c, senior_b = user("senior_compliance"), user("senior_business")
+    senior_c, senior_b = user("senior_compliance"), user("senior_management")
     p = make_participant(5, prefix="SV", failures=(0,))
     detect()
     [a] = [x for x in alerts_for(p) if x.indicator_code == "validation_failure_rate"]
@@ -352,7 +354,7 @@ def test_open_alert_absorbs_new_evidence_and_escalates_when_worse():
 
 
 def test_auto_escalation_after_configured_days_with_senior_notification_dedupe():
-    senior_c, senior_b, plain = user("senior_compliance"), user("senior_business"), user("compliance")
+    senior_c, senior_b, plain = user("senior_compliance"), user("senior_management"), user("compliance")
     p = make_participant(1, prefix="AE")
     stale, fresh = make_alert(p, anomaly.ACKNOWLEDGED), make_alert(p, anomaly.ACKNOWLEDGED)
     with Session(engine) as s:
@@ -386,10 +388,10 @@ def test_insufficient_history_suppresses_alerts():
     p = make_participant(2, prefix="IH", failures=(0, 1), extra=3)
     detect()
     assert alerts_for(p) == []
-    engine_status = client().get("/alerts/engine", headers=auth("business")).json()
+    engine_status = client().get("/alerts/engine", headers=auth("management")).json()
     row = next(x for x in engine_status["insufficient_history"] if x["participant_id"] == p.id)
     assert row["insufficient_history"] and "Insufficient history" in row["insufficient_history_reason"]
-    pr = client().get("/alerts/priority", headers=auth("business")).json()
+    pr = client().get("/alerts/priority", headers=auth("management")).json()
     assert next(r for r in pr["rows"] if r["participant_id"] == p.id)["insufficient_history"]
     with anomaly_settings(min_history_months=1):  # configurable (default 3); checked without recording
         with Session(engine) as s:
@@ -442,7 +444,7 @@ def test_rolling_baseline_requires_six_months():
     short = make_participant(6, prefix="R5", failures=(0,))  # 5 prior months
     long = make_participant(8, prefix="R7", failures=(0,))  # 7 prior months
     with anomaly_settings(baseline_method="rolling"):
-        status = {r["participant_id"]: r for r in client().get("/alerts/engine", headers=auth("business")).json()["participants"]}
+        status = {r["participant_id"]: r for r in client().get("/alerts/engine", headers=auth("management")).json()["participants"]}
         assert status[short.id]["method"] == "threshold"
         assert "6 months" in status[short.id]["fallback_reason"]
         assert status[long.id]["method"] == "rolling" and not status[long.id]["fallback_reason"]
@@ -461,7 +463,7 @@ def test_peer_group_baseline():
     make_participant(5, kind=kind, prefix="PG")
     make_participant(5, kind=kind, prefix="PG")
     with anomaly_settings(baseline_method="peer"):
-        status = {r["participant_id"]: r for r in client().get("/alerts/engine", headers=auth("business")).json()["participants"]}
+        status = {r["participant_id"]: r for r in client().get("/alerts/engine", headers=auth("management")).json()["participants"]}
         assert status[target.id]["method"] == "peer"
         assert status[lone.id]["method"] == "threshold" and "Peer-group" in status[lone.id]["fallback_reason"]
         detect()
@@ -507,7 +509,7 @@ def test_every_anomaly_setting_is_accepted_and_validated():
         current = get_setting(s, "anomaly")
     r = client().put("/settings/anomaly", json=current, headers=auth("technical"))
     assert r.status_code == 200 and set(r.json()) >= keys
-    assert client().put("/settings/anomaly", json=current, headers=auth("business")).status_code == 403
+    assert client().put("/settings/anomaly", json=current, headers=auth("management")).status_code == 403
     bad = {"error_rate_pct": 0, "rolling_window_months": 3, "baseline_method": "ml",
            "severity_bands": {"medium": 3, "high": 2, "critical": 4}, "detectors": ["os:system"]}
     r = client().post("/alerts/settings/validate", json=bad, headers=auth("technical"))

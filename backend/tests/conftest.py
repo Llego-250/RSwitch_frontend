@@ -11,8 +11,11 @@ if "DATABASE_URL" not in os.environ:
     os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/rdip.db"
     os.environ.setdefault("STORAGE_BACKEND", "local")
     os.environ.setdefault("LOCAL_STORAGE_DIR", f"{_tmp}/storage")
+os.environ.setdefault("JWT_SECRET", "test-only-secret-not-for-production-0123456789")
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
-from app import seed_demo  # noqa: E402
+# Parallel runs hand each worker a copy of one seeded database.
+if os.environ.get("RDIP_TEST_DB_SEEDED") != "1":
+    from app import seed_demo  # noqa: E402
 
-seed_demo.main()
+    seed_demo.main()

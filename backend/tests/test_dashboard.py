@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from sqlmodel import Session, select
 
-from tests.pipeline_support import BUSINESS, COMPLIANCE, TECHNICAL, client, h, make_participant, run_module
+from tests.pipeline_support import MANAGEMENT, COMPLIANCE, TECHNICAL, client, h, make_participant, run_module
 
 from app.db import engine  # noqa: E402
 from app.models.enums import UNRESOLVED_INCIDENT_STATUSES, IntegrationStatus, IssueSeverity, IssueStatus, UserRole  # noqa: E402
@@ -26,7 +26,7 @@ from app.services import audit, reporting, risk  # noqa: E402
 SECTION_15 = {
     COMPLIANCE: ["overdue_submissions", "upcoming_deadlines", "open_incidents", "compliance_rate", "overdue_action_items",
                  "recent_activity"],
-    BUSINESS: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
+    MANAGEMENT: ["integration_health", "ai_alerts", "inclusion_snapshot", "risk_overview", "recent_reports",
                "compliance_overview"],
     TECHNICAL: ["active_pipelines", "failed_integrations", "data_freshness", "system_health", "pending_mappings",
                 "recent_pipeline_runs"],
@@ -80,8 +80,8 @@ def test_compliance_widgets_match_the_compliance_service():
     assert len(d["recent_activity"]["data"]["items"]) <= 10 and d["recent_activity"]["data"]["source"] == "compliance"
 
 
-def test_business_widgets():
-    d = dash(BUSINESS)["data"]
+def test_management_widgets():
+    d = dash(MANAGEMENT)["data"]
     health = d["integration_health"]["data"]
     assert health["total"] == sum(health["by_status"].values())
     assert set(health["by_status"]) == {"Healthy", "Warning", "Failed", "Pending", "Not Configured", "Running", "Queued", "Paused"}
@@ -92,8 +92,8 @@ def test_business_widgets():
     assert snap["metrics"] and all({"label", "value", "unit", "available"} <= set(m) for m in snap["metrics"])
     reports = d["recent_reports"]["data"]["items"]
     assert len(reports) <= 5
-    for r in reports:  # §14: only reports Business may view, each with its download link
-        assert UserRole.business in reporting.report_type(r["report"]).view | reporting.report_type(r["report"]).generate
+    for r in reports:  # §14: only reports Management may view, each with its download link
+        assert UserRole.management in reporting.report_type(r["report"]).view | reporting.report_type(r["report"]).generate
         assert r["download_url"] or r["status"] != "Completed"
     assert "rate_pct" in d["compliance_overview"]["data"] and d["compliance_overview"]["data"]["current_status"]
 
@@ -133,17 +133,17 @@ def test_filters_are_applied_server_side():
         sacco_integrations = s.exec(select(Integration).where(Integration.participant_id.in_(saccos))).all()
         open_incidents = s.exec(select(Issue).where(Issue.participant_id == participant.id,
                                                     Issue.status.in_(UNRESOLVED_INCIDENT_STATUSES))).all()
-    assert data(BUSINESS, "integration_health", participant_id=participant.id)["total"] == len(mine)
-    assert data(BUSINESS, "integration_health", institution_type="SACCO")["total"] == len(sacco_integrations)
+    assert data(MANAGEMENT, "integration_health", participant_id=participant.id)["total"] == len(mine)
+    assert data(MANAGEMENT, "integration_health", institution_type="SACCO")["total"] == len(sacco_integrations)
     assert data(COMPLIANCE, "open_incidents", participant_id=participant.id)["total"] == len(open_incidents)
-    d = dash(BUSINESS, institution_type="SACCO")
+    d = dash(MANAGEMENT, institution_type="SACCO")
     assert d["participants_in_scope"] == len(saccos)
     # A widget whose scope is "all" ignores the dashboard filters.
-    everything = data(BUSINESS, "integration_health")["total"]
-    assert data(BUSINESS, "integration_health", {"integration_health": {"scope": "all"}}, institution_type="SACCO")["total"] == everything
+    everything = data(MANAGEMENT, "integration_health")["total"]
+    assert data(MANAGEMENT, "integration_health", {"integration_health": {"scope": "all"}}, institution_type="SACCO")["total"] == everything
     with Session(engine) as s:
         bands = {r["participant_id"]: r["band"] or "Insufficient data" for r in risk.latest_scores(s)}
-    low = data(BUSINESS, "risk_overview", risk="Low")["distribution"]
+    low = data(MANAGEMENT, "risk_overview", risk="Low")["distribution"]
     assert low["Low"] == sum(1 for b in bands.values() if b == "Low") and low["High"] == 0
     empty = make_participant(type="MFI", region="Southern Province", status="Suspended")
     assert data(TECHNICAL, "data_freshness", participant_id=empty["id"])["count"] == 0
@@ -161,7 +161,7 @@ def test_widget_period_and_scope_change_results():
     assert mine["total"] <= data(COMPLIANCE, "open_incidents")["total"]
     single = c().get("/dashboard/widgets/upcoming_deadlines", headers=h(TECHNICAL), params={"period": 90})
     assert single.status_code == 200 and single.json()["data"]["count"] == quarter["count"]
-    assert c().get("/dashboard/widgets/system_health", headers=h(BUSINESS)).status_code == 404  # not on its dashboard
+    assert c().get("/dashboard/widgets/system_health", headers=h(MANAGEMENT)).status_code == 404  # not on its dashboard
 
 
 def test_dashboard_date_range_overrides_widget_periods():
@@ -177,7 +177,7 @@ def test_invalid_filters_and_settings_are_rejected():
                    {"widgets": "not json"}, {"widgets": json.dumps({"nope": {}})},
                    {"widgets": json.dumps({"upcoming_deadlines": {"period": 5}})},
                    {"widgets": json.dumps({"integration_health": {"period": 30}})}):
-        r = c().get("/dashboard", headers=h(BUSINESS), params=params)
+        r = c().get("/dashboard", headers=h(MANAGEMENT), params=params)
         assert r.status_code == 422, (params, r.text)
 
 
@@ -208,7 +208,7 @@ def test_attention_queue_spans_modules_ranked_by_severity_then_age():
 
 
 def test_integration_health_and_deadlines_for_every_role():
-    for email in (COMPLIANCE, BUSINESS, TECHNICAL):
+    for email in (COMPLIANCE, MANAGEMENT, TECHNICAL):
         d = dash(email)["data"]
         assert {"healthy", "warning", "failed"} <= set(d["integration_health"]["data"])  # DASH-004
         assert d["upcoming_deadlines"]["data"]["period_label"] == "Next 30 days"  # DASH-005
@@ -220,18 +220,18 @@ def test_recent_activity_is_relevant_to_the_role():
     with Session(engine) as s:
         for action in ("INTEGRATION_UPDATE", "REPORT_GENERATE", "LOGIN", "USER_INVITE", "ALERT_TRANSITION"):
             audit.record(s, action, f"{action} {tag}")
-    business = data(BUSINESS, "recent_activity")
+    management = data(MANAGEMENT, "recent_activity")
     technical = data(TECHNICAL, "recent_activity")
     compliance = data(COMPLIANCE, "recent_activity")
-    assert business["source"] == technical["source"] == "audit" and compliance["source"] == "compliance"
-    b_kinds = {i["kind"] for i in business["items"] if tag in i["detail"]}
+    assert management["source"] == technical["source"] == "audit" and compliance["source"] == "compliance"
+    b_kinds = {i["kind"] for i in management["items"] if tag in i["detail"]}
     t_kinds = {i["kind"] for i in technical["items"] if tag in i["detail"]}
     assert b_kinds == {"REPORT_GENERATE", "ALERT_TRANSITION"}
     assert t_kinds == {"INTEGRATION_UPDATE", "USER_INVITE"}
-    for feed in (business, technical, compliance):
+    for feed in (management, technical, compliance):
         assert len(feed["items"]) <= 10
         assert all(i["kind"] != "LOGIN" for i in feed["items"])
-    assert all(not i["kind"].startswith(("INTEGRATION_", "USER_")) for i in business["items"])
+    assert all(not i["kind"].startswith(("INTEGRATION_", "USER_")) for i in management["items"])
     assert all(i["kind"].split("_")[0] in ("submission", "document", "correction", "deadline", "incident", "remediation")
                for i in compliance["items"])
 
@@ -239,7 +239,7 @@ def test_recent_activity_is_relevant_to_the_role():
 # ---- §17.1, access ---------------------------------------------------------------------------------
 
 def test_dashboard_refresh_under_3_seconds():
-    for email in (COMPLIANCE, BUSINESS, TECHNICAL):
+    for email in (COMPLIANCE, MANAGEMENT, TECHNICAL):
         started = time.perf_counter()
         d = dash(email)
         assert time.perf_counter() - started < 3, email

@@ -5,7 +5,7 @@
 // every API call independently.
 import { hasCap, type Action, type Role } from "@/lib/roles";
 
-const extended = import.meta.env.VITE_FEATURE_EXTENDED === "true";
+export const extendedModulesEnabled = import.meta.env.VITE_FEATURE_EXTENDED === "true";
 const deferred = new Set(["ai", "inclusion", "governance", "mapping", "pipelines"]);
 
 // Router locations contain a pathname, while API links can include search and hash.
@@ -19,7 +19,7 @@ function moduleName(pathname: string) {
 }
 
 export function isRouteEnabled(pathname: string) {
-  return extended || !deferred.has(moduleName(pathname));
+  return extendedModulesEnabled || !deferred.has(moduleName(pathname));
 }
 
 export function canOpenRoute(role: Role, link: string) {

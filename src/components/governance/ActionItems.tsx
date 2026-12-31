@@ -304,11 +304,13 @@ export function ActionItemForm({
         >
           <option value="">Select…</option>
           {ownerType === "user"
-            ? (directory.data?.users ?? []).map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.role})
-                </option>
-              ))
+            ? (directory.data?.users ?? [])
+                .filter((u) => u.role !== "Management")
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.role})
+                  </option>
+                ))
             : (directory.data?.institutions ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

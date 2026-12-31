@@ -141,8 +141,7 @@ def _walk_lifecycle(session: Session) -> None:
     if not alerts or any(a.status != anomaly.GENERATED for a in alerts):
         return  # already demonstrated (or real users have started working)
     officer, lead = _user(session, "compliance@rswitch.rw"), _user(session, "compliance.lead@rswitch.rw")
-    analyst = _user(session, "business@rswitch.rw")
-    if not (officer and lead and analyst):
+    if not (officer and lead):
         return
     codes = {p.id: p.code for p in session.exec(select(Participant)).all()}
     remaining = list(alerts)
@@ -165,16 +164,16 @@ def _walk_lifecycle(session: Session) -> None:
         anomaly.transition(session, a, anomaly.CLOSED, "Closing after review.", lead,
                            resolution_summary="The institution confirmed the movement with its ledger totals; the "
                                               "submitted extract was complete and correct. No follow-up needed.")
-    # Under investigation, assigned to a Business analyst.
+    # Under investigation, assigned to the lead.
     a = take("MFS")
     if a:
         anomaly.transition(session, a, anomaly.ACKNOWLEDGED, "Acknowledged — reviewing the failed files.", officer)
-        anomaly.transition(session, a, anomaly.INVESTIGATING, "Assigning to Business to follow up with the institution's "
-                           "IT vendor.", officer, assignee_id=analyst.id)
+        anomaly.transition(session, a, anomaly.INVESTIGATING, "Assigning to the lead to follow up with the institution's "
+                           "IT vendor.", officer, assignee_id=lead.id)
     # Acknowledged four days ago and never progressed → auto-escalates (006b).
     a = take()
     if a:
-        anomaly.transition(session, a, anomaly.ACKNOWLEDGED, "Aware — will raise with the institution's data team.", analyst)
+        anomaly.transition(session, a, anomaly.ACKNOWLEDGED, "Aware — will raise with the institution's data team.", officer)
         _backdate(a, datetime.utcnow() - timedelta(days=4))
         session.add(a)
         session.commit()

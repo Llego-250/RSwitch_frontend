@@ -27,6 +27,7 @@ import { useRole } from "@/context/RoleContext";
 import { api, apiUrl, errorMessage, fieldErrors } from "@/lib/api";
 import {
   auditQueryString,
+  useApiKeyScopes,
   useApiKeys,
   useEmailLog,
   useNotificationEvents,
@@ -40,7 +41,7 @@ import type {
   SystemSettings,
 } from "@/lib/types";
 
-// SRS §5.14: Technical/Admin edits (settings.manage); Business may view
+// SRS §5.14: Technical/Admin edits (settings.manage); Management may view
 // (settings.view); Compliance never reaches this page (route guard).
 export const Route = createFileRoute("/settings")({
   component: Settings,
@@ -742,6 +743,8 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
 
 function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
   const keys = useApiKeys();
+  const scopes = useApiKeyScopes();
+  const [selected, setSelected] = useState<string[]>([]);
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -756,8 +759,11 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
     setNameError(null);
     setError(null);
     try {
-      setCreated(await api.post<ApiKeyRow>("/settings/api-keys", { name: name.trim() }));
+      setCreated(
+        await api.post<ApiKeyRow>("/settings/api-keys", { name: name.trim(), scopes: selected }),
+      );
       setName("");
+      setSelected([]);
       refresh();
     } catch (e) {
       setNameError(fieldErrors(e).name ?? null);
@@ -781,8 +787,9 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
       <div className="space-y-4 text-xs">
         <p className="text-slate-500">
           Keys let an external system call the RDIP API (header{" "}
-          <code className="font-mono">X-API-Key</code>) with the permissions of the administrator
-          who created it. Only a hash is stored: the full key is shown once, when it's created.
+          <code className="font-mono">X-API-Key</code>). Choose scopes to limit a key to what the
+          system needs; without scopes it has every permission of the administrator who created it.
+          Only a hash is stored: the full key is shown once, when it's created.
         </p>
         {canEdit && (
           <div>
@@ -801,6 +808,33 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
               </PrimaryButton>
             </div>
             <FieldError message={nameError ?? undefined} />
+            <fieldset className="mt-3 space-y-1.5">
+              <legend className="font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Scopes
+              </legend>
+              {(scopes.data ?? []).map((s) => (
+                <label
+                  key={s.key}
+                  className="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(s.key)}
+                    onChange={(e) =>
+                      setSelected((current) =>
+                        e.target.checked ? [...current, s.key] : current.filter((k) => k !== s.key),
+                      )
+                    }
+                  />
+                  <code className="font-mono text-[11px]">{s.key}</code> {s.description}
+                </label>
+              ))}
+              {selected.length === 0 && (
+                <p className="text-amber-700">
+                  No scope selected: this key will have your full administrator access.
+                </p>
+              )}
+            </fieldset>
           </div>
         )}
         {created?.key && (
@@ -842,6 +876,9 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
               <div className="min-w-0">
                 <span className="font-bold text-slate-900 dark:text-white block">{k.name}</span>
                 <span className="font-mono text-[11px] text-[#168FA8]">{k.masked}</span>
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  Access: {k.scopes.length ? k.scopes.join(", ") : "full (acts as its creator)"}
+                </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
                   Created {new Date(k.created_at + "Z").toLocaleDateString()} by {k.owner || "—"} ·
                   Last used{" "}

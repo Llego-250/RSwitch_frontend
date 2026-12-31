@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
-from app.models.enums import UserRole
+from app.models.enums import READ_ONLY_ROLES, UserRole
 
 # SRS §10.5 user status. Derived (see User.status) rather than stored, so it
 # can never drift from is_active / pending_invite.
@@ -12,9 +12,8 @@ STATUS_ACTIVE = "Active"
 STATUS_INACTIVE = "Inactive"
 STATUS_INVITED = "Invited"
 
-# The three roles a user can be given (SRS §4.1). Board and Participant are
-# legacy enum members kept only so old rows still load.
-ASSIGNABLE_ROLES = (UserRole.compliance, UserRole.business, UserRole.technical)
+# Business, Board and Participant remain only for old rows.
+ASSIGNABLE_ROLES = (UserRole.compliance, UserRole.management, UserRole.technical)
 
 
 class User(SQLModel, table=True):
@@ -27,7 +26,7 @@ class User(SQLModel, table=True):
     # False for deactivated accounts and for invitations not yet accepted:
     # such users can't sign in and receive no notifications.
     is_active: bool = True
-    # Senior Compliance / Business users receive escalations (SRS §13:
+    # Senior Compliance / Management users receive escalations (SRS §13:
     # incident remediation overdue, AI alert auto-escalation).
     is_senior: bool = False
     # Legacy: participant logins were removed (participants never sign in).
@@ -58,6 +57,10 @@ class User(SQLModel, table=True):
         if self.pending_invite:
             return STATUS_INVITED
         return STATUS_ACTIVE if self.is_active else STATUS_INACTIVE
+
+    @property
+    def is_read_only(self) -> bool:
+        return self.role in READ_ONLY_ROLES
 
     @property
     def is_locked(self) -> bool:

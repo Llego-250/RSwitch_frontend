@@ -225,10 +225,10 @@ def main() -> None:
 
     with Session(engine) as session:
         admin = get_or_create_user(session, "admin@rswitch.rw", "RDIP Admin", UserRole.technical)
-        get_or_create_user(session, "business@rswitch.rw", "Business Analyst", UserRole.business)
+        get_or_create_user(session, "management@rswitch.rw", "Management Viewer", UserRole.management)
         get_or_create_user(session, "compliance@rswitch.rw", "Compliance Officer", UserRole.compliance)
         get_or_create_user(session, "compliance.lead@rswitch.rw", "Head of Compliance", UserRole.compliance, is_senior=True)
-        get_or_create_user(session, "business.lead@rswitch.rw", "Head of Business", UserRole.business, is_senior=True)
+        get_or_create_user(session, "management.lead@rswitch.rw", "Head of Management", UserRole.management, is_senior=True)
 
         doc_type_ids = {}
         for dt in DOC_TYPES:

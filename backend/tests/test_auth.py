@@ -38,7 +38,7 @@ from app.models.enums import UserRole  # noqa: E402
 from app.models.integration import Integration  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.services import notifications as notification_jobs  # noqa: E402
-from app.services import notify  # noqa: E402
+from app.services import audit, notify  # noqa: E402
 from app.services.settings_store import get_setting, put_setting  # noqa: E402
 
 PASSWORD = "Strong-Pass-2026!"
@@ -392,15 +392,15 @@ def test_invite_accept_and_expiry():
     admin = make_user(UserRole.technical)
     headers = auth(admin.email)
     email = f"new-{uuid4().hex[:8]}@RSwitch.rw"
-    r = client().post("/users/invite", json={"email": email, "full_name": "New Person", "role": "Business"}, headers=headers)
+    r = client().post("/users/invite", json={"email": email, "full_name": "New Person", "role": "Management"}, headers=headers)
     assert r.status_code == 200 and r.json()["status"] == "Invited" and r.json()["email"] == email.lower(), r.text
     user_id = r.json()["id"]
-    assert client().post("/users/invite", json={"email": email.upper(), "full_name": "Dup", "role": "Business"},
+    assert client().post("/users/invite", json={"email": email.upper(), "full_name": "Dup", "role": "Management"},
                          headers=headers).status_code == 409
     bad = client().post("/users/invite", json={"email": "not an email", "full_name": "", "role": "Board"}, headers=headers)
     assert bad.status_code == 422 and {p["field"] for p in bad.json()["detail"]} == {"email", "full_name", "role"}
-    forbidden = client().post("/users/invite", json={"email": "x@rswitch.rw", "full_name": "X", "role": "Business"},
-                              headers=auth(make_user(UserRole.business).email))
+    forbidden = client().post("/users/invite", json={"email": "x@rswitch.rw", "full_name": "X", "role": "Management"},
+                              headers=auth(make_user(UserRole.management).email))
     assert forbidden.status_code == 403 and forbidden.json()["detail"] == FORBIDDEN
     token = latest_email_token(email.lower(), "/accept-invite")
     with Session(engine) as s:
@@ -443,10 +443,10 @@ def test_user_management_actions():
     headers = auth(admin.email)
     user = make_user(UserRole.compliance)
     user_token = create_access_token(user.email)
-    r = client().put(f"/users/{user.id}/role", json={"role": "Business"}, headers=headers)
-    assert r.status_code == 200 and r.json()["role"] == "Business"
+    r = client().put(f"/users/{user.id}/role", json={"role": "Management"}, headers=headers)
+    assert r.status_code == 200 and r.json()["role"] == "Management"
     assert client().put(f"/users/{user.id}/role", json={"role": "Board"}, headers=headers).status_code == 422
-    assert client().put(f"/users/{admin.id}/role", json={"role": "Business"}, headers=headers).status_code == 400
+    assert client().put(f"/users/{admin.id}/role", json={"role": "Management"}, headers=headers).status_code == 400
     with Session(engine) as s:
         n = s.exec(select(Notification).where(Notification.user_id == user.id, Notification.event == "user_role_changed")).first()
         assert n is not None
@@ -473,18 +473,18 @@ def test_user_management_actions():
 # ---- REQ-AUTH-008/010 RBAC --------------------------------------------------------------
 
 def test_rbac_403_message_never_names_module():
-    compliance, business, technical = (make_user(r) for r in (UserRole.compliance, UserRole.business, UserRole.technical))
+    compliance, management, technical = (make_user(r) for r in (UserRole.compliance, UserRole.management, UserRole.technical))
     denied = [
-        (compliance, "get", "/users"), (compliance, "get", "/settings"), (business, "get", "/audit-log"),
-        (business, "put", "/settings/security"), (compliance, "get", "/audit-log/export"),
-        (business, "post", "/settings/api-keys"), (compliance, "get", "/settings/email-log"),
+        (compliance, "get", "/users"), (compliance, "get", "/settings"), (management, "get", "/audit-log"),
+        (management, "put", "/settings/security"), (compliance, "get", "/audit-log/export"),
+        (management, "post", "/settings/api-keys"), (compliance, "get", "/settings/email-log"),
     ]
     for user, method, path in denied:
         kwargs = {"json": {"name": "x"}} if method != "get" else {}
         r = getattr(client(), method)(path, headers=auth(user.email), **kwargs)
         assert r.status_code == 403 and r.json() == {"detail": FORBIDDEN}, (path, r.text)
-    allowed = [(business, "/settings"), (compliance, "/audit-log"), (technical, "/users"), (compliance, "/settings/organization"),
-               (business, "/notifications"), (business, "/settings/api-keys")]
+    allowed = [(management, "/settings"), (compliance, "/audit-log"), (technical, "/users"), (compliance, "/settings/organization"),
+               (management, "/notifications"), (management, "/settings/api-keys")]
     for user, path in allowed:
         assert client().get(path, headers=auth(user.email)).status_code == 200, path
     assert client().get("/users").status_code == 401
@@ -538,11 +538,9 @@ def test_api_keys_create_masked_revoke():
 def test_audit_export_date_range():
     technical = make_user(UserRole.technical)
     marker = uuid4().hex[:8]
-    with Session(engine) as s:
-        for day in (10, 15, 20):
-            s.add(AuditEvent(timestamp=datetime(2025, 1, day, 12), action="TEST_EVENT", resource=f"{marker}-{day}",
-                             actor_email="tester@rswitch.rw", ip_address="10.0.0.1", user_agent="ua-test"))
-        s.commit()
+    for day in (10, 15, 20):
+        audit.append(AuditEvent(timestamp=datetime(2025, 1, day, 12), action="TEST_EVENT", resource=f"{marker}-{day}",
+                                actor_email="tester@rswitch.rw", ip_address="10.0.0.1", user_agent="ua-test"))
     r = client().get(f"/audit-log/export?date_from=2025-01-12&date_to=2025-01-15&q={marker}", headers=auth(technical.email))
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     rows = list(csv.DictReader(io.StringIO(r.text)))
@@ -572,7 +570,7 @@ def test_notification_event_toggle():
     try:
         off = client().put("/settings/notifications", json={"events": {"user_role_changed": False}}, headers=headers)
         assert off.status_code == 200 and off.json()["events"]["user_role_changed"] is False
-        client().put(f"/users/{target.id}/role", json={"role": "Business"}, headers=headers)
+        client().put(f"/users/{target.id}/role", json={"role": "Management"}, headers=headers)
         with Session(engine) as s:
             assert s.exec(select(Notification).where(Notification.user_id == target.id)).first() is None
     finally:
@@ -581,11 +579,11 @@ def test_notification_event_toggle():
     with Session(engine) as s:
         assert s.exec(select(Notification).where(Notification.user_id == target.id)).first() is not None
     assert client().put("/settings/notifications", json={"events": {}},
-                        headers=auth(make_user(UserRole.business).email)).status_code == 403
+                        headers=auth(make_user(UserRole.management).email)).status_code == 403
 
 
 def test_notification_history_and_read_state():
-    user = make_user(UserRole.business)
+    user = make_user(UserRole.management)
     headers = auth(user.email)
     with Session(engine) as s:
         for i, age in enumerate((0, 10, 89, 91)):
@@ -604,7 +602,7 @@ def test_notification_history_and_read_state():
     client().delete("/notifications/read", headers=headers)
     assert client().get("/notifications", headers=headers).json() == []  # cleared from the bell…
     assert len(client().get("/notifications/history", headers=headers).json()) == 3  # …but kept in history
-    other = make_user(UserRole.business)
+    other = make_user(UserRole.management)
     assert client().post(f"/notifications/{first}/read", headers=auth(other.email)).status_code == 404
 
 

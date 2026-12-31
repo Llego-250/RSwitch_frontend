@@ -67,13 +67,19 @@ UNRESOLVED_INCIDENT_STATUSES = (IssueStatus.open, IssueStatus.under_investigatio
 
 
 class UserRole(str, Enum):
+    """Option 1: Compliance and Technical/Admin act; Management only reads."""
+
     compliance = "Compliance"
+    technical = "Technical / Admin"
+    management = "Management"
+    # Legacy, never assigned: migration 0002 moves these to Management.
     business = "Business"
     board = "Board"
-    technical = "Technical / Admin"
-    # Legacy only — participant logins no longer exist; any such account is
-    # deactivated at startup (see app.db.init_db). Never assigned.
+    # Legacy: participant logins are deactivated at startup.
     participant = "Participant"
+
+
+READ_ONLY_ROLES = frozenset({UserRole.management, UserRole.business, UserRole.board})
 
 
 # SRS §10.1 — the four participant categories used for segmentation everywhere.

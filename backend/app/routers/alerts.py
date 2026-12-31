@@ -1,6 +1,6 @@
 """AI Decision Support API (SRS §5.9). Reads need ai.view; the alert
-lifecycle needs ai.alerts.transition (Business + Compliance, REQ-AI-006);
-an on-demand scan needs ai.manage (Business). Advisory only (REQ-AI-002)."""
+lifecycle needs ai.alerts.transition (Compliance);
+an on-demand scan needs ai.manage (Compliance). Advisory only (REQ-AI-002)."""
 
 from collections import Counter
 from datetime import datetime
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
-from app.core.permissions import require_cap
+from app.core.permissions import CAPS, require_cap
 from app.db import get_session
 from app.models.alert import AnomalyAlert
 from app.models.enums import UserRole
@@ -101,10 +101,10 @@ def risk_ranking(session: Session = Depends(get_session), _: User = Depends(view
 
 @router.get("/assignees")
 def assignees(session: Session = Depends(get_session), _: User = Depends(view)):
-    """Who an investigation can be assigned to: active Compliance and
-    Business users (the roles that manage alerts)."""
+    """Who an investigation can be assigned to: active staff
+    whose role manages alerts."""
     users = session.exec(
-        select(User).where(User.is_active == True, User.role.in_([UserRole.compliance, UserRole.business]))  # noqa: E712
+        select(User).where(User.is_active == True, User.role.in_(CAPS["ai.alerts.transition"]))  # noqa: E712
     ).all()
     return [{"id": u.id, "name": u.full_name or u.email, "email": u.email, "role": u.role.value, "is_senior": u.is_senior}
             for u in sorted(users, key=lambda u: (u.full_name or u.email).lower())]

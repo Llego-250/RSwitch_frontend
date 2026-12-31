@@ -170,7 +170,7 @@ def outstanding_actions(session: Session, participant_id: int, compliance: Optio
         step = {"Generated": "Acknowledge", "Acknowledged": "Investigate", "Under Investigation": "Investigate",
                 "Escalated": "Senior review of", "Resolved": "Close"}.get(a.status, "Review")
         items.append(_item("ai_alert", f"ALT-{a.id}", f"{step} ALT-{a.id}: {a.indicator}", assigned_to=RSWITCH,
-                           owner=a.assignee_name or "Business / Compliance", status=a.status, due=None, today=today,
+                           owner=a.assignee_name or "Compliance", status=a.status, due=None, today=today,
                            detail=f"{a.severity} — {a.recommended_area}", link="/ai"))
 
     items.sort(key=lambda i: (not i["overdue"], i["due_date"] is None, i["due_date"] or "", i["kind"], i["ref"]))

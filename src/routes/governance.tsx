@@ -30,7 +30,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-// SRS §5.7. Compliance manages governance records; Business and
+// SRS §5.7. Compliance manages governance records; Management and
 // Technical/Admin users view them (REQ-GOV-011). The API enforces this; the
 // page only hides controls a viewer can't use.
 function Governance() {

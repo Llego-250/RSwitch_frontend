@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from sqlmodel import Session, delete, select
 
-from tests.pipeline_support import BUSINESS, COMPLIANCE, TECHNICAL, client, h, make_participant, make_source, run_module
+from tests.pipeline_support import MANAGEMENT, COMPLIANCE, TECHNICAL, client, h, make_participant, make_source, run_module
 
 from app.db import engine
 from app.models.admin import SystemSetting
@@ -256,11 +256,11 @@ def test_methodology_validation_and_permissions():
     bad = deepcopy(cfg)
     bad["indicators"]["integration_uptime"]["enabled"] = False
     assert "indicators.technical" in {p["field"] for p in _set_methodology(bad).json()["detail"]}
-    for email in (BUSINESS, COMPLIANCE):
+    for email in (MANAGEMENT, COMPLIANCE):
         assert c().put("/participants/risk-methodology", json=cfg, headers=h(email)).status_code == 403
         assert c().post("/participants/risk-scores/recompute", headers=h(email)).status_code == 403
     # Everyone can read it (REQ-P360-009).
-    for email in (BUSINESS, COMPLIANCE, TECHNICAL):
+    for email in (MANAGEMENT, COMPLIANCE, TECHNICAL):
         m = c().get("/participants/risk-methodology", headers=h(email))
         assert m.status_code == 200 and len(m.json()["indicators"]) == 9
 
@@ -332,20 +332,20 @@ def test_insufficient_history_counts_from_first_submission():
         _sub(s, new["id"], now - timedelta(days=122), failed=True)  # failed attempts are history too
         s.commit()
         risk.recompute(s, participants=[s.get(Participant, old["id"]), s.get(Participant, new["id"])])
-    r = c().get(f"/participants/{old['id']}/risk-score", headers=h(BUSINESS)).json()
+    r = c().get(f"/participants/{old['id']}/risk-score", headers=h(MANAGEMENT)).json()
     assert r["status"] == "insufficient_data" and r["message"] == PENDING
     assert r["composite"] is None and r["band"] is None and r["categories"] == {}
     assert r["months_of_history"] < 3 and r["eligible_from"] == (now - timedelta(days=60) + timedelta(days=91.32)).date().isoformat()
-    assert c().get(f"/participants/{new['id']}/risk-score", headers=h(BUSINESS)).json()["status"] == "scored"
+    assert c().get(f"/participants/{new['id']}/risk-score", headers=h(MANAGEMENT)).json()["status"] == "scored"
     none = make_participant()
     profile = c().get(f"/participants/{none['id']}", headers=h(COMPLIANCE)).json()
     assert profile["risk"]["message"] == PENDING and profile["risk_score"] is None
     with Session(engine) as s:
         assert s.get(Participant, old["id"]).risk_score is None
     # Everywhere it appears: distribution, AI priority list, risk ranking.
-    ranking = {r["participant_id"]: r for r in c().get("/alerts/risk-ranking", headers=h(BUSINESS)).json()}
+    ranking = {r["participant_id"]: r for r in c().get("/alerts/risk-ranking", headers=h(MANAGEMENT)).json()}
     assert ranking[old["id"]]["message"] == PENDING and ranking[old["id"]]["score"] is None
-    rows = {r["participant_id"]: r for r in c().get("/alerts/priority", headers=h(BUSINESS)).json()["rows"]}
+    rows = {r["participant_id"]: r for r in c().get("/alerts/priority", headers=h(MANAGEMENT)).json()["rows"]}
     assert rows[old["id"]]["risk_score"] is None and rows[old["id"]]["risk_status"] == "insufficient_data"
     assert any(PENDING in sig for sig in rows[old["id"]]["signals"])
     with Session(engine) as s:
@@ -387,7 +387,7 @@ def test_nightly_job_persists_history_once_per_night():
 
 def test_risk_score_endpoint_shape_and_methodology():
     p = scored_participant()
-    for email in (COMPLIANCE, BUSINESS, TECHNICAL):
+    for email in (COMPLIANCE, MANAGEMENT, TECHNICAL):
         r = c().get(f"/participants/{p['id']}/risk-score", headers=h(email))
         assert r.status_code == 200
     body = r.json()
@@ -403,9 +403,9 @@ def test_risk_score_endpoint_shape_and_methodology():
     for ind in m["indicators"]:
         assert ind["definition"] and ind["data_source"] and ind["scale"] and ind["window"]
     assert body["history"][0]["computed_at"] == body["computed_at"]
-    assert c().get("/participants/999999/risk-score", headers=h(BUSINESS)).status_code == 404
+    assert c().get("/participants/999999/risk-score", headers=h(MANAGEMENT)).status_code == 404
     assert c().get(f"/participants/{p['id']}/risk-score").status_code == 401
-    scores = c().get("/participants/risk-scores", headers=h(BUSINESS)).json()
+    scores = c().get("/participants/risk-scores", headers=h(MANAGEMENT)).json()
     composites = [s["composite"] for s in scores if s["composite"] is not None]
     assert composites == sorted(composites, reverse=True) and scores[-1]["composite"] is None
 
@@ -415,12 +415,12 @@ def test_risk_score_endpoint_shape_and_methodology():
 def test_notes_compliance_writes_everyone_reads():
     p = make_participant()
     url = f"/participants/{p['id']}/notes"
-    for email in (BUSINESS, TECHNICAL):
+    for email in (MANAGEMENT, TECHNICAL):
         assert c().post(url, json={"note": "Not allowed"}, headers=h(email)).status_code == 403
     r = c().post(url, json={"note": "  Licence renewal discussed with the CFO.  "}, headers=h(COMPLIANCE))
     assert r.status_code == 201 and r.json()["note"] == "Licence renewal discussed with the CFO."
     assert r.json()["author"]
-    for email in (BUSINESS, TECHNICAL, COMPLIANCE):
+    for email in (MANAGEMENT, TECHNICAL, COMPLIANCE):
         notes = c().get(url, headers=h(email))
         assert notes.status_code == 200 and notes.json()[0]["id"] == r.json()["id"]
     assert c().post(url, json={"note": "   "}, headers=h(COMPLIANCE)).status_code == 422
@@ -459,7 +459,7 @@ def test_outstanding_actions_aggregates_rswitch_and_institution_items():
                            observed_value="40", deviation="-60%", recommended_area="Check the export", severity="HIGH",
                            baseline_method="Threshold", status="Under Investigation"))
         s.commit()
-    body = c().get(f"/participants/{pid}/outstanding-actions", headers=h(BUSINESS)).json()
+    body = c().get(f"/participants/{pid}/outstanding-actions", headers=h(MANAGEMENT)).json()
     # Required documents the new institution hasn't provided are its items too.
     docs = [i for i in body["items"] if i["kind"] == "document"]
     assert all(i["assigned_to"] == "Institution" and i["status"] == "Missing" for i in docs)
@@ -488,10 +488,10 @@ def test_profile_sections_and_no_data_exception():
     perf = body["technical_performance"]
     assert perf["window_days"] == 30 and {"uptime_pct", "pipeline_failure_rate_pct", "avg_submission_latency_minutes"} <= set(perf)
     assert body["risk"]["message"] == PENDING
-    assert c().get("/participants/999999", headers=h(BUSINESS)).status_code == 404
+    assert c().get("/participants/999999", headers=h(MANAGEMENT)).status_code == 404
 
     p = scored_participant()
-    body = c().get(f"/participants/{p['id']}", headers=h(BUSINESS)).json()
+    body = c().get(f"/participants/{p['id']}", headers=h(MANAGEMENT)).json()
     assert body["integrations"][0]["uptime_pct_30d"] == 90.0
     assert body["technical_performance"]["uptime_pct"] == 90.0
     assert body["technical_performance"]["pipeline_failure_rate_pct"] == 25.0
@@ -516,7 +516,7 @@ def test_no_customer_level_data_in_participant_360():
 def test_search_by_name_or_id():
     p = make_participant()
     for q in (str(p["id"]), p["code"], p["name"][-6:]):
-        assert any(x["id"] == p["id"] for x in c().get(f"/participants?q={q}", headers=h(BUSINESS)).json())
+        assert any(x["id"] == p["id"] for x in c().get(f"/participants?q={q}", headers=h(MANAGEMENT)).json())
 
 
 # ---- uptime status history, REQ-AI-005 ---------------------------------------------------

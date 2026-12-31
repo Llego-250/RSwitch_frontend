@@ -1,7 +1,7 @@
 // Shapes returned by the FastAPI backend (see backend/app/models and routers).
 
-// The three roles of SRS §4.1 (the legacy Board role no longer exists).
-export type BackendRole = "Compliance" | "Business" | "Technical / Admin";
+// Two active roles plus read-only Management (Option 1).
+export type BackendRole = "Compliance" | "Management" | "Technical / Admin";
 // SRS §9.1 / REQ-INTG-003, worded exactly as the SRS.
 export type IntegrationStatus =
   | "Healthy"
@@ -273,6 +273,23 @@ export interface AuditEvent {
   ip_address: string;
   user_agent: string;
   status: "SUCCESS" | "WARNING" | "FAILED";
+  prev_hash: string;
+  event_hash: string;
+}
+
+export interface AuditChainStatus {
+  valid: boolean;
+  events_checked: number;
+  head_id: number | null;
+  head_hash: string;
+  broken_event_id: number | null;
+  reason: "" | "unsealed_event" | "broken_link" | "altered_event" | "anchor_missing";
+  verified_at: string;
+}
+
+export interface ApiKeyScope {
+  key: string;
+  description: string;
 }
 
 export interface ApiKeyRow {
@@ -283,6 +300,8 @@ export interface ApiKeyRow {
   created_at: string;
   last_used_at: string | null;
   is_active: boolean;
+  /** Empty: acts as its creator. */
+  scopes: string[];
   key?: string;
 }
 
