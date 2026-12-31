@@ -4,7 +4,7 @@ The API of the RSwitch Data Intelligence Platform, Option 1: compliance document
 
 ## Stack
 
-FastAPI, SQLModel and Alembic on PostgreSQL. Files go to MinIO, or to a local folder in development. APScheduler runs the background jobs inside the API process, so **run one API process only**. SQLite works for development and tests.
+FastAPI, SQLModel and Alembic on PostgreSQL. Files go to a local folder (a Docker volume in production) or to MinIO. APScheduler runs the background jobs inside the API process, so **run one API process only**. SQLite works for development and tests.
 
 | Path | Content |
 |---|---|

@@ -12,7 +12,7 @@ For the RSwitch Technical team. It covers installing, running, backing up and se
 | Web application | Static files built from the repository | Through the proxy |
 | API (FastAPI, port 8000) | Rules, permissions, reports, scheduled jobs | Proxy and n8n only |
 | PostgreSQL 16 or later | All data except files | API only |
-| MinIO | Uploaded files and generated reports | API only |
+| `files` volume (or MinIO) | Uploaded files and generated reports | API only |
 | n8n | Digests and reminders | Technical team only |
 
 The API also runs the scheduled jobs. **Run exactly one API process**: a second one repeats some of them.

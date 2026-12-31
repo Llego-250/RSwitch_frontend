@@ -36,7 +36,7 @@ Write **Pass** or **Fail**, with a note for each failure.
 | 14 | Technical | Change the expiry period in Settings | The Expiring Soon list changes | REQ-CTL-002 | | |
 | 15 | Technical | Invite a user, then deactivate them | The person can no longer sign in | REQ-USR-001, 003 | | |
 
-Steps 13 and 14 need the new switches on the Settings screen (task A5). Until then a Technical user can make the change through the API.
+The switches for steps 13 and 14 are in Settings, *Compliance controls*.
 
 ## Findings
 
