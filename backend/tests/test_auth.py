@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
 from app.core.permissions import FORBIDDEN  # noqa: E402
+from app.core.crypto import decrypt, encrypt  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
@@ -62,7 +63,7 @@ def make_user(role: UserRole = UserRole.compliance, *, mfa: bool = False, passwo
     email = f"t-{uuid4().hex[:10]}@rswitch.rw"
     with Session(engine) as s:
         user = User(email=email, full_name=f"Test {email[:12]}", role=role, hashed_password=hash_password(password),
-                    mfa_secret=pyotp.random_base32() if mfa else None, mfa_enabled=mfa)
+                    mfa_secret=encrypt(pyotp.random_base32()) if mfa else None, mfa_enabled=mfa)
         s.add(user)
         s.commit()
         s.refresh(user)
@@ -102,7 +103,7 @@ def full_login(user: User) -> str:
     """Password + TOTP → full session token."""
     r = login(user.email)
     assert r.status_code == 200 and r.json()["mfa_required"], r.text
-    code = pyotp.TOTP(user.mfa_secret).now()
+    code = pyotp.TOTP(decrypt(user.mfa_secret)).now()
     v = client().post("/auth/mfa/verify", json={"mfa_token": r.json()["mfa_token"], "code": code})
     assert v.status_code == 200, v.text
     return v.json()["access_token"]
@@ -237,7 +238,7 @@ def test_trusted_device_skips_mfa():
     other = make_user(mfa=True)
     r = login(user.email)
     v = client().post("/auth/mfa/verify", json={"mfa_token": r.json()["mfa_token"],
-                                                 "code": pyotp.TOTP(user.mfa_secret).now(), "trust_device": True})
+                                                 "code": pyotp.TOTP(decrypt(user.mfa_secret)).now(), "trust_device": True})
     device = v.json()["device_token"]
     skipped = login(user.email, device_token=device)
     assert skipped.status_code == 200 and not skipped.json()["mfa_required"] and skipped.json()["access_token"]
@@ -254,9 +255,9 @@ def test_trusted_device_skips_mfa():
 # ---- REQ-AUTH-005 sessions ----------------------------------------------------------------
 
 def _session_row(token: str) -> UserSession:
-    from jose import jwt
+    import jwt
 
-    jti = jwt.get_unverified_claims(token)["jti"]
+    jti = jwt.decode(token, options={"verify_signature": False})["jti"]
     with Session(engine) as s:
         return s.exec(select(UserSession).where(UserSession.jti == jti)).first()
 
@@ -643,9 +644,12 @@ def test_error_shapes():
     def boom():
         raise RuntimeError("secret internals: db password=hunter2")
 
-    if not any(getattr(route, "path", "") == "/__test_boom" for route in app.router.routes):
-        app.add_api_route("/__test_boom", boom)
-    r = client().get("/__test_boom")
+    routes = list(app.router.routes)
+    app.add_api_route("/__test_boom", boom)
+    try:
+        r = client().get("/__test_boom")
+    finally:
+        app.router.routes[:] = routes
     assert r.status_code == 500 and r.json() == {"detail": "Something went wrong on our end. The technical team has been notified."}
     assert "hunter2" not in r.text
 

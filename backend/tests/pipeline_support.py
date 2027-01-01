@@ -140,6 +140,13 @@ def wait_job(job_id: int, statuses=("Completed", "Failed", "Paused"), timeout: f
     raise AssertionError(f"JOB-{job_id} did not reach {statuses}: {job}")
 
 
+def wait_until(condition, timeout: float = 20) -> None:
+    deadline = time.time() + timeout
+    while not condition():
+        assert time.time() < deadline, "The condition was not met in time"
+        time.sleep(0.1)
+
+
 def http_fetch_via_app():
     """Stand-in for the worker's outbound HTTP call: route it into the app
     (so the DEMO feed answers) with a client of its own."""

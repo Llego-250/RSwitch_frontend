@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
   Bell,
   Building,
@@ -12,15 +12,24 @@ import {
   Lock,
   Mail,
   Plus,
-  Save,
   ScrollText,
   Shield,
+  ShieldCheck,
   Sliders,
   Trash2,
   Upload,
 } from "lucide-react";
 import { AppShell, PrimaryButton, SecondaryButton, SectionCard } from "@/components/AppShell";
 import { AnomalySettingsSection } from "@/components/settings/AnomalySettingsSection";
+import { ComplianceControlsSection } from "@/components/settings/ComplianceControlsSection";
+import {
+  Banner,
+  FieldError,
+  SaveBar,
+  Toggle,
+  inputClass,
+  useSave,
+} from "@/components/settings/form";
 import { PipelineSettingsSection } from "@/components/settings/PipelineSettingsSection";
 import { RiskSettingsSection } from "@/components/settings/RiskSettingsSection";
 import { useRole } from "@/context/RoleContext";
@@ -34,6 +43,7 @@ import {
   useSettings,
 } from "@/lib/queries";
 import { hasCap } from "@/lib/roles";
+import { extendedModulesEnabled } from "@/lib/routeAccess";
 import type {
   ApiKeyRow,
   OrganizationSettings,
@@ -50,6 +60,7 @@ export const Route = createFileRoute("/settings")({
 type Section =
   | "org"
   | "security"
+  | "compliance"
   | "reminders"
   | "notifications"
   | "apikeys"
@@ -61,6 +72,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: typeof Building; technicalO
   [
     { id: "org", label: "Organization & branding", icon: Building },
     { id: "security", label: "Security policy & MFA", icon: Shield },
+    { id: "compliance", label: "Compliance controls", icon: ShieldCheck },
     { id: "reminders", label: "Reminder lead times", icon: Bell },
     { id: "notifications", label: "Notification events", icon: Mail },
     { id: "apikeys", label: "API keys", icon: Key },
@@ -81,110 +93,6 @@ const SECURITY_LIMITS: Record<string, [number, number]> = {
   reset_link_minutes: [5, 1440],
   invite_link_hours: [1, 168],
 };
-
-const inputClass = (bad?: string) =>
-  `w-full h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border ${
-    bad ? "border-rose-400" : "border-slate-200 dark:border-slate-700"
-  } text-slate-900 dark:text-white font-medium focus:outline-none disabled:opacity-70`;
-
-function FieldError({ message }: { message?: string }) {
-  return message ? <p className="mt-1 text-[11px] font-medium text-rose-600">{message}</p> : null;
-}
-
-function Banner({ tone, children }: { tone: "error" | "success" | "info"; children: ReactNode }) {
-  const style = {
-    error: "border-red-200 bg-red-50 text-red-700",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    info: "border-slate-200 bg-slate-50 text-slate-600 dark:bg-slate-900/50 dark:border-slate-800 dark:text-slate-300",
-  }[tone];
-  return (
-    <div
-      role={tone === "error" ? "alert" : "status"}
-      className={`rounded-xl border px-3 py-2 text-xs font-medium ${style}`}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Toggle({
-  checked,
-  onChange,
-  disabled,
-  label,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${checked ? "bg-[#168FA8]" : "bg-slate-300 dark:bg-slate-700"}`}
-    >
-      <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`}
-      />
-    </button>
-  );
-}
-
-/** Save state shared by the form sections: inline §20.2 errors + a banner. */
-function useSave(key: string) {
-  const queryClient = useQueryClient();
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async (value: unknown) => {
-    setBusy(true);
-    setMessage(null);
-    setErrors({});
-    try {
-      await api.put(`/settings/${key}`, value);
-      await queryClient.invalidateQueries({ queryKey: ["settings"] });
-      setMessage({ tone: "success", text: "Saved." });
-    } catch (e) {
-      setErrors(fieldErrors(e));
-      setMessage({ tone: "error", text: errorMessage(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { errors, message, busy, save };
-}
-
-function SaveBar({
-  canEdit,
-  busy,
-  onSave,
-  message,
-}: {
-  canEdit: boolean;
-  busy: boolean;
-  onSave: () => void;
-  message: ReturnType<typeof useSave>["message"];
-}) {
-  if (!canEdit)
-    return (
-      <Banner tone="info">
-        Read-only: only Technical / Admin users can change these settings.
-      </Banner>
-    );
-  return (
-    <div className="flex items-center justify-end gap-3 pt-2">
-      {message && <Banner tone={message.tone}>{message.text}</Banner>}
-      <PrimaryButton icon={<Save className="h-4 w-4" />} onClick={onSave} disabled={busy}>
-        {busy ? "Saving…" : "Save changes"}
-      </PrimaryButton>
-    </div>
-  );
-}
 
 // ---- REQ-SET-001 -------------------------------------------------------------
 
@@ -250,7 +158,7 @@ function OrganizationSection({
                   className="h-full w-full object-contain p-1"
                 />
               ) : (
-                <span className="text-[10px] text-slate-400 text-center px-1">No logo</span>
+                <span className="text-[10px] text-slate-600 text-center px-1">No logo</span>
               )}
             </div>
             {canEdit && (
@@ -277,7 +185,7 @@ function OrganizationSection({
                     Remove
                   </button>
                 )}
-                <span className="text-[11px] text-slate-400 basis-full">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400 basis-full">
                   PNG, JPEG or WebP, up to 2 MB. Shown in the header for every user.
                 </span>
               </div>
@@ -474,7 +382,8 @@ function SecuritySection({ initial, canEdit }: { initial: SecuritySettings; canE
                   htmlFor={`sec-${f.key}`}
                   className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  {f.label} <span className="font-normal text-slate-400">({f.unit})</span>
+                  {f.label}{" "}
+                  <span className="font-normal text-slate-600 dark:text-slate-400">({f.unit})</span>
                 </label>
                 <input
                   id={`sec-${f.key}`}
@@ -490,7 +399,9 @@ function SecuritySection({ initial, canEdit }: { initial: SecuritySettings; canE
                 {error ? (
                   <FieldError message={error} />
                 ) : (
-                  f.hint && <p className="mt-1 text-[11px] text-slate-400">{f.hint}</p>
+                  f.hint && (
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">{f.hint}</p>
+                  )
                 )}
               </div>
             );
@@ -554,7 +465,9 @@ function LeadTimes({
       <p className="text-[11px] text-slate-500 mb-2">{hint}</p>
       <div className="flex flex-wrap items-center gap-2">
         {values.length === 0 && (
-          <span className="text-[11px] text-slate-400">No reminders configured.</span>
+          <span className="text-[11px] text-slate-600 dark:text-slate-400">
+            No reminders configured.
+          </span>
         )}
         {values.map((d) => (
           <span
@@ -566,7 +479,7 @@ function LeadTimes({
               <button
                 aria-label={`Remove ${d} days`}
                 onClick={() => onChange(values.filter((v) => v !== d))}
-                className="ml-1 text-[#0F6F83]/70 hover:text-red-500"
+                className="ml-1 text-[#0F6F83] dark:text-cyan-300/70 hover:text-red-500"
               >
                 ×
               </button>
@@ -589,7 +502,7 @@ function LeadTimes({
             />
             <button
               onClick={add}
-              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[#168FA8] font-semibold inline-flex items-center gap-1"
+              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[#0F6F83] dark:text-cyan-300 font-semibold inline-flex items-center gap-1"
             >
               <Plus className="h-3.5 w-3.5" /> Add
             </button>
@@ -623,15 +536,17 @@ function RemindersSection({
           canEdit={canEdit}
           error={errors.days_before}
         />
-        <LeadTimes
-          id="lead-actions"
-          label="Governance action items"
-          hint="§6.3: action item owners are reminded this many days before the due date."
-          values={actionDays}
-          onChange={setActionDays}
-          canEdit={canEdit}
-          error={errors.action_item_days_before}
-        />
+        {extendedModulesEnabled && (
+          <LeadTimes
+            id="lead-actions"
+            label="Governance action items"
+            hint="§6.3: action item owners are reminded this many days before the due date."
+            values={actionDays}
+            onChange={setActionDays}
+            canEdit={canEdit}
+            error={errors.action_item_days_before}
+          />
+        )}
         <SaveBar
           canEdit={canEdit}
           busy={busy}
@@ -669,7 +584,7 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
           <Banner tone="error">{error}</Banner>
         </div>
       )}
-      <div className="overflow-x-auto mt-3">
+      <div tabIndex={0} className="overflow-x-auto mt-3">
         <table className="w-full text-xs">
           <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
             <tr>
@@ -682,7 +597,10 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {events.isLoading && (
               <tr>
-                <td colSpan={4} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={4}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   Loading…
                 </td>
               </tr>
@@ -709,7 +627,7 @@ function NotificationEventsSection({ canEdit }: { canEdit: boolean }) {
                   <div className="flex items-center justify-end gap-2">
                     {e.always_on && (
                       <span
-                        className="inline-flex items-center gap-1 text-[10px] text-slate-400"
+                        className="inline-flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400"
                         title="Transactional email; can't be switched off"
                       >
                         <Lock className="h-3 w-3" /> Always on
@@ -850,7 +768,7 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
-                className="inline-flex items-center gap-1 font-semibold text-[#168FA8]"
+                className="inline-flex items-center gap-1 font-semibold text-[#0F6F83] dark:text-cyan-300"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{" "}
                 {copied ? "Copied" : "Copy"}
@@ -863,10 +781,10 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
         )}
         {error && <Banner tone="error">{error}</Banner>}
         <div className="space-y-2">
-          {keys.isLoading && <p className="text-slate-400">Loading…</p>}
+          {keys.isLoading && <p className="text-slate-600 dark:text-slate-400">Loading…</p>}
           {keys.error && <Banner tone="error">{errorMessage(keys.error)}</Banner>}
           {keys.data?.length === 0 && (
-            <p className="text-slate-400">No API keys have been created.</p>
+            <p className="text-slate-600 dark:text-slate-400">No API keys have been created.</p>
           )}
           {(keys.data ?? []).map((k) => (
             <div
@@ -875,11 +793,13 @@ function ApiKeysSection({ canEdit }: { canEdit: boolean }) {
             >
               <div className="min-w-0">
                 <span className="font-bold text-slate-900 dark:text-white block">{k.name}</span>
-                <span className="font-mono text-[11px] text-[#168FA8]">{k.masked}</span>
+                <span className="font-mono text-[11px] text-[#0F6F83] dark:text-cyan-300">
+                  {k.masked}
+                </span>
                 <span className="text-[10px] text-slate-500 block mt-0.5">
                   Access: {k.scopes.length ? k.scopes.join(", ") : "full (acts as its creator)"}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
+                <span className="text-[10px] text-slate-600 dark:text-slate-400 block mt-0.5">
                   Created {new Date(k.created_at + "Z").toLocaleDateString()} by {k.owner || "—"} ·
                   Last used{" "}
                   {k.last_used_at ? new Date(k.last_used_at + "Z").toLocaleString() : "never"}
@@ -1018,7 +938,7 @@ function EmailLogSection() {
         recorded here with status “Logged” instead of being delivered; links in delivered messages
         are redacted.
       </p>
-      <div className="overflow-x-auto mt-3">
+      <div tabIndex={0} className="overflow-x-auto mt-3">
         <table className="w-full text-xs">
           <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
             <tr>
@@ -1032,7 +952,10 @@ function EmailLogSection() {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {log.isLoading && (
               <tr>
-                <td colSpan={5} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={5}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   Loading…
                 </td>
               </tr>
@@ -1046,7 +969,10 @@ function EmailLogSection() {
             )}
             {log.data?.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-6 py-6 text-center text-slate-400">
+                <td
+                  colSpan={5}
+                  className="px-6 py-6 text-center text-slate-600 dark:text-slate-400"
+                >
                   No emails have been sent yet.
                 </td>
               </tr>
@@ -1143,7 +1069,7 @@ function Settings() {
                 aria-current={on ? "page" : undefined}
                 className={`w-full p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
                   on
-                    ? "bg-[#168FA8] text-white border-[#168FA8] shadow-xs"
+                    ? "bg-[#0F6F83] text-white border-[#168FA8] shadow-xs"
                     : "bg-white/80 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
@@ -1177,6 +1103,13 @@ function Settings() {
                   canEdit={canEdit}
                 />
               )}
+              {active === "compliance" && (
+                <ComplianceControlsSection
+                  key={JSON.stringify([data.compliance, data.email_policy, data.upload_guard])}
+                  initial={data}
+                  canEdit={canEdit}
+                />
+              )}
               {active === "reminders" && (
                 <RemindersSection
                   key={JSON.stringify(data.reminders)}
@@ -1192,7 +1125,7 @@ function Settings() {
           {active === "apikeys" && <ApiKeysSection canEdit={canEdit} />}
           {active === "modules" && (
             <div className="space-y-5">
-              <AnomalySettingsSection canEdit={canEdit} />
+              {extendedModulesEnabled && <AnomalySettingsSection canEdit={canEdit} />}
               <PipelineSettingsSection canEdit={canEdit} />
               <RiskSettingsSection canEdit={canEdit} />
             </div>

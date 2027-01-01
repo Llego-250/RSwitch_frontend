@@ -4,7 +4,7 @@ The API of the RSwitch Data Intelligence Platform, Option 1: compliance document
 
 ## Stack
 
-FastAPI, SQLModel and Alembic on PostgreSQL. Files go to MinIO, or to a local folder in development. APScheduler runs the background jobs inside the API process, so **run one API process only**. SQLite works for development and tests.
+FastAPI, SQLModel and Alembic on PostgreSQL. Files go to a local folder (a Docker volume in production) or to MinIO. APScheduler runs the background jobs inside the API process, so **run one API process only**. SQLite works for development and tests.
 
 | Path | Content |
 |---|---|
@@ -42,7 +42,8 @@ The web application calls this API at `VITE_API_URL`. Keep its address in `CORS_
 | `compliance.lead@rswitch.rw` | Senior Compliance |
 | `management@rswitch.rw`, `management.lead@rswitch.rw` | Management, read-only |
 
-An empty database gets only `admin@rswitch.rw` with that password. Change it at once outside development.
+In development, an empty database gets only `admin@rswitch.rw` with that password. In production, `BOOTSTRAP_ADMIN_EMAIL` and
+`BOOTSTRAP_ADMIN_PASSWORD` are required instead.
 
 ## Tests
 
@@ -75,7 +76,8 @@ A model change without its migration stops the API at startup.
 A key never exceeds its creator's role. Technical/Admin creates keys under
 *Settings → API keys*. `reports:generate` needs a Compliance creator, who calls
 `POST /settings/api-keys` with `{"name": "n8n", "scopes": ["reports:generate"]}`
-(for example from `/docs`). Send the key in the `X-API-Key` header.
+(for example from `/docs`). On a server,
+`python -m app.automation_keys <email>` creates the three n8n keys. Send the key in the `X-API-Key` header.
 
 | Scope | Opens |
 |---|---|
@@ -93,6 +95,7 @@ scoped keys are refused everywhere else.
 | Key | Default | Effect |
 |---|---|---|
 | `compliance.expiring_soon_days` | 60 | When a document counts as Expiring Soon |
+| `compliance.escalate_after_days` | 1 | Days overdue before senior Compliance users are told |
 | `compliance.maker_checker` | on | The uploader can't review their own file (`403`, code `maker_checker`), and every document needs a review |
 | `email_policy.internal_only` | off | Email goes to RDIP users only, never to institutions |
 | `upload_guard.national_id`, `.payment_card` | `block` | The upload is refused |

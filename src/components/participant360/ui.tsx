@@ -61,7 +61,7 @@ export function Stat({
       title={title}
       className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-[#DCE3E8] dark:border-slate-700 min-w-0"
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#7B8798] block">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 block">
         {label}
       </span>
       <span className="text-lg font-bold font-mono text-[#172033] dark:text-slate-100 block">
@@ -77,7 +77,9 @@ export function Stat({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#7B8798]">{label}</dt>
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
+        {label}
+      </dt>
       <dd className="text-xs text-[#172033] dark:text-slate-100 mt-0.5 break-words">{children}</dd>
     </div>
   );

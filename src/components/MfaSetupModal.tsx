@@ -84,7 +84,7 @@ export const MfaSetupModal: React.FC<MfaSetupModalProps> = ({
       <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-neutral-200">
         <div className="flex items-center justify-between border-b border-neutral-100 pb-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#E7F5F8] text-[#168FA8]">
+            <div className="p-2 rounded-xl bg-[#E7F5F8] text-[#0F6F83]">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
@@ -136,7 +136,7 @@ export const MfaSetupModal: React.FC<MfaSetupModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopySecret}
-                  className="p-1 text-neutral-400 hover:text-[#168FA8] text-xs flex items-center gap-1"
+                  className="p-1 text-neutral-400 hover:text-[#0F6F83] text-xs flex items-center gap-1"
                 >
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -156,7 +156,7 @@ export const MfaSetupModal: React.FC<MfaSetupModalProps> = ({
               <Button
                 onClick={() => setStep("verify")}
                 disabled={!setup}
-                className="bg-[#168FA8] hover:bg-[#0F6F83] text-white"
+                className="bg-[#0F6F83] hover:bg-[#0B5A6B] text-white"
               >
                 Next: Verify Code
               </Button>
@@ -195,7 +195,7 @@ export const MfaSetupModal: React.FC<MfaSetupModalProps> = ({
               <Button
                 onClick={handleVerify}
                 disabled={busy}
-                className="bg-[#168FA8] hover:bg-[#0F6F83] text-white"
+                className="bg-[#0F6F83] hover:bg-[#0B5A6B] text-white"
               >
                 {busy ? "Verifying…" : "Verify & Continue"}
               </Button>
@@ -226,7 +226,7 @@ export const MfaSetupModal: React.FC<MfaSetupModalProps> = ({
             <div className="flex justify-end pt-4">
               <Button
                 onClick={handleComplete}
-                className="bg-[#168FA8] hover:bg-[#0F6F83] text-white gap-2"
+                className="bg-[#0F6F83] hover:bg-[#0B5A6B] text-white gap-2"
               >
                 <KeyRound className="h-4 w-4" />
                 {mandatory ? "I've saved my codes — continue" : "Finish 2FA Setup"}

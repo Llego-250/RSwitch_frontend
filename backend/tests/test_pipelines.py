@@ -22,7 +22,7 @@ from tests.pipeline_support import (
     run_module,
     setup_manual,
     upload,
-    wait_job,
+    wait_job, wait_until,
 )
 
 from app.db import engine  # noqa: E402
@@ -123,6 +123,13 @@ def test_monitor_shows_no_row_values():
         assert value not in text, value
 
 
+def technical_was_notified(dedupe_key: str) -> bool:
+    with Session(engine) as s:
+        tech = s.exec(select(User).where(User.email == TECHNICAL)).one()
+        return s.exec(select(Notification).where(Notification.user_id == tech.id,
+                                                 Notification.dedupe_key == dedupe_key)).first() is not None
+
+
 def test_failed_job_alerts_then_reprocess_after_publishing():
     participant = make_participant()
     template = make_template(participant["id"], SOURCE_COLUMNS, name="Bank extract")
@@ -135,10 +142,7 @@ def test_failed_job_alerts_then_reprocess_after_publishing():
     failed = wait_job(r.json()["job"]["id"])
     assert failed["status"] == "Failed" and "no published version" in failed["summary"]
     assert _get(f"/integrations/{source['id']}")["status"] == "Failed"
-    with Session(engine) as s:
-        tech = s.exec(select(User).where(User.email == TECHNICAL)).first()
-        assert s.exec(select(Notification).where(Notification.user_id == tech.id,
-                                                 Notification.dedupe_key == f"pipeline_failed:{failed['id']}")).first()
+    wait_until(lambda: technical_was_notified(f"pipeline_failed:{failed['id']}"))
     # Fix the cause, then reprocess (REQ-PIPE-005).
     rules = [{"source_field": "ref", "target_field": "transaction_id"}, {"source_field": "amt", "target_field": "amount", "transform": "number"},
              {"source_field": "chan", "target_field": "channel", "transform": "trim"}]

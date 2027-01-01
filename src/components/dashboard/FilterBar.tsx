@@ -102,14 +102,14 @@ export function FilterBar({
       {active && (
         <button
           onClick={() => onChange({})}
-          className="h-8 px-3 rounded-xl text-xs font-semibold text-[#168FA8] hover:bg-[#E7F5F8] dark:hover:bg-cyan-950/40 inline-flex items-center gap-1 cursor-pointer"
+          className="h-8 px-3 rounded-xl text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:bg-[#E7F5F8] dark:hover:bg-cyan-950/40 inline-flex items-center gap-1 cursor-pointer"
         >
           <FilterX className="h-3.5 w-3.5" />
           Clear filters
         </button>
       )}
       {active && inScope !== undefined && total !== undefined && (
-        <span className="text-[11px] text-[#7B8798]">
+        <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
           {inScope} of {total} participants in scope
         </span>
       )}

@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { SectionCard } from "@/components/AppShell";
 import { STATUS_STYLE, dueText, fmtDay } from "@/lib/compliance";
 import type { ParticipantComplianceStatus } from "@/lib/participant360";
+import { DocumentMatrix } from "./DocumentMatrix";
 import { Empty, Pill } from "./ui";
 
 export function ComplianceStatusCard({ compliance }: { compliance: ParticipantComplianceStatus }) {
@@ -21,13 +22,13 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
     <SectionCard
       title={
         <>
-          <ShieldCheck className="h-5 w-5 text-[#168FA8]" /> Compliance status
+          <ShieldCheck className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Compliance status
         </>
       }
       action={
         <a
           href="/compliance?tab=register"
-          className="text-xs font-semibold text-[#168FA8] hover:underline"
+          className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
         >
           Compliance register
         </a>
@@ -52,9 +53,9 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
         {requirements.length === 0 ? (
           <Empty>No compliance requirement is registered for this institution.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-[10px] uppercase tracking-wide text-[#7B8798]">
+              <thead className="text-[10px] uppercase tracking-wide text-[#5B6878] dark:text-slate-400">
                 <tr>
                   <th className="py-2 pr-3 text-left font-semibold">Requirement</th>
                   <th className="py-2 pr-3 text-left font-semibold">Period</th>
@@ -69,7 +70,7 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
                       <div className="font-semibold text-[#172033] dark:text-slate-100">
                         {r.requirement_name}
                       </div>
-                      <div className="text-[11px] text-[#7B8798]">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                         {r.kind} · {r.frequency}
                         {r.regulatory_reference ? ` · ${r.regulatory_reference}` : ""}
                       </div>
@@ -77,7 +78,7 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
                     <td className="py-2 pr-3 whitespace-nowrap">{r.cycle?.period ?? "—"}</td>
                     <td className="py-2 pr-3 whitespace-nowrap">
                       {fmtDay(r.due_date)}
-                      <div className="text-[11px] text-[#7B8798]">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                         {r.submission_status === "Approved"
                           ? "met"
                           : dueText(r.days_until_due, r.submission_status === "Overdue")}
@@ -97,7 +98,7 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#DC3154] mb-1.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#B4233F] dark:text-rose-300 mb-1.5">
               Overdue ({overdue.length})
             </h3>
             {overdue.length === 0 ? (
@@ -109,7 +110,7 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
                     <span>
                       {d.requirement_name} ({d.period})
                     </span>
-                    <span className="text-[#DC3154] whitespace-nowrap">
+                    <span className="text-[#B4233F] dark:text-rose-300 whitespace-nowrap">
                       {dueText(d.days_until_due, true)}
                     </span>
                   </li>
@@ -118,7 +119,7 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
             )}
           </div>
           <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] mb-1.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-1.5">
               Upcoming — next 90 days ({upcoming.filter((d) => d.status !== "Overdue").length})
             </h3>
             {upcoming.filter((d) => d.status !== "Overdue").length === 0 ? (
@@ -143,37 +144,10 @@ export function ComplianceStatusCard({ compliance }: { compliance: ParticipantCo
         </div>
 
         <div>
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#7B8798] mb-1.5">
-            Required documents
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6878] dark:text-slate-400 mb-1.5">
+            Document matrix
           </h3>
-          {documents.length === 0 ? (
-            <Empty>No document type is required yet.</Empty>
-          ) : (
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {documents.map((d) => (
-                <li
-                  key={d.doc_type_id}
-                  className="p-2.5 rounded-xl border border-[#DCE3E8] dark:border-slate-700 text-xs flex items-center justify-between gap-2"
-                >
-                  <span className="min-w-0">
-                    <span className="font-semibold text-[#172033] dark:text-slate-100 block truncate">
-                      {d.doc_type}
-                    </span>
-                    <span className="text-[11px] text-[#7B8798]">
-                      {d.expiry_date
-                        ? `expires ${fmtDay(d.expiry_date)}`
-                        : d.document
-                          ? "no expiry"
-                          : "not on file"}
-                    </span>
-                  </span>
-                  <Pill className={STATUS_STYLE[d.expiry_status] ?? STATUS_STYLE.Pending}>
-                    {d.expiry_status}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
-          )}
+          <DocumentMatrix documents={documents} />
         </div>
       </div>
     </SectionCard>

@@ -1,13 +1,22 @@
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 MIN_SECRET_LENGTH = 32
+DEMO_PASSWORD = "Rdip-Demo-2026!"
+SAMPLE_MINIO_SECRET = "rdip-secret"
 PLACEHOLDER_MARKERS = ("change-me", "changeme", "replace-with")
 
 
 class Settings(BaseSettings):
+    # Production unless development is chosen: refuses sample credentials and demo data.
+    app_env: Literal["development", "production"] = "production"
+    # Creates the first administrator when the database has no user.
+    bootstrap_admin_email: str = "admin@rswitch.rw"
+    bootstrap_admin_password: str = ""
+
     database_url: str = "postgresql://rdip:rdip@postgres:5432/rdip"
     jwt_secret: str = ""  # required, see _require_strong_secret
     jwt_algorithm: str = "HS256"
@@ -15,7 +24,7 @@ class Settings(BaseSettings):
 
     minio_endpoint: str = "minio:9000"
     minio_access_key: str = "rdip"
-    minio_secret_key: str = "rdip-secret"
+    minio_secret_key: str = SAMPLE_MINIO_SECRET
     minio_secure: bool = False
     minio_bucket: str = "rdip"
 
@@ -60,6 +69,11 @@ class Settings(BaseSettings):
     # Demo seed only: fictional institution names instead of real ones.
     demo_anonymize: bool = True
 
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _normalise_environment(cls, value: str) -> str:
+        return value.strip().lower()
+
     @field_validator("jwt_secret", "encryption_key")
     @classmethod
     def _require_strong_secret(cls, value: str, info) -> str:
@@ -84,6 +98,20 @@ class Settings(BaseSettings):
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("WEBHOOK_URL must be an http(s) address")
         self._require_strong_secret_value("WEBHOOK_SECRET", self.webhook_secret)
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @model_validator(mode="after")
+    def _require_production_secrets(self):
+        if not self.is_production:
+            return self
+        if not self.encryption_key or self.encryption_key == self.jwt_secret:
+            raise ValueError("ENCRYPTION_KEY must be set in production and differ from JWT_SECRET")
+        if self.storage_backend == "minio" and self.minio_secret_key == SAMPLE_MINIO_SECRET:
+            raise ValueError("MINIO_SECRET_KEY still has its sample value")
         return self
 
     class Config:

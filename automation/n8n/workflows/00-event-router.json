@@ -1,0 +1,274 @@
+{
+  "id": "rdipEventRouter0",
+  "name": "RDIP 00 Event router",
+  "active": false,
+  "nodes": [
+    {
+      "id": "rdipEventRouter0-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "RDIP event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rdip-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "rdip-events"
+    },
+    {
+      "id": "rdipEventRouter0-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst { createHmac, timingSafeEqual } = require(\"crypto\");\n\nconst raw = await this.helpers.getBinaryDataBuffer(0, \"data\");\nconst received = Buffer.from(String($input.first().json.headers[\"x-rdip-signature\"] ?? \"\"));\nconst secret = $env.WEBHOOK_SECRET;\nconst expected = Buffer.from(\n  `sha256=${createHmac(\"sha256\", secret || \"unset\")\n    .update(raw)\n    .digest(\"hex\")}`,\n);\nif (!secret || received.length !== expected.length || !timingSafeEqual(received, expected))\n  return [{ json: { outcome: \"rejected\" } }];\n\nconst event = JSON.parse(raw.toString(\"utf8\"));\nconst seen = $getWorkflowStaticData(\"global\").seen ?? [];\nreturn [{ json: { outcome: seen.includes(event.id) ? \"repeated\" : \"accepted\", ...event } }];\n"
+      }
+    },
+    {
+      "id": "rdipEventRouter0-2",
+      "position": [
+        440,
+        0
+      ],
+      "name": "Route event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 5,
+        "output": "={{ $json.outcome === \"rejected\" ? 4 : $json.outcome === \"repeated\" ? 3 : ({ \"document.submitted\": 0, \"document.rejected\": 1, \"participant.created\": 2 })[$json.event] ?? 3 }}"
+      }
+    },
+    {
+      "id": "rdipEventRouter0-3",
+      "position": [
+        660,
+        0
+      ],
+      "name": "Request review",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rdipFastTrack000"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "rdipEventRouter0-4",
+      "position": [
+        880,
+        0
+      ],
+      "name": "Follow up rejection",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rdipRejection000"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "rdipEventRouter0-5",
+      "position": [
+        1100,
+        0
+      ],
+      "name": "Start onboarding",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rdipOnboarding00"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "rdipEventRouter0-6",
+      "position": [
+        1320,
+        0
+      ],
+      "name": "Remember delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const ENTITIES = { \"&\": \"&amp;\", \"<\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\", \"'\": \"&#39;\" };\nconst escapeHtml = (value) => String(value ?? \"\").replace(/[&<>\"']/g, (c) => ENTITIES[c]);\nconst list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join(\"\")}</ul>`;\nconst link = (path, text) => `<p><a href=\"${$env.APP_BASE_URL}${path}\">${text}</a></p>`;\nconst email = (to, subject, html) => [{ json: { to: [].concat(to).join(\", \"), subject, html } }];\n\nconst state = $getWorkflowStaticData(\"global\");\nconst { id } = $(\"Verify signature\").first().json;\nstate.seen = [...(state.seen ?? []), id].slice(-500);\nreturn [{ json: { id } }];\n"
+      }
+    },
+    {
+      "id": "rdipEventRouter0-7",
+      "position": [
+        1540,
+        0
+      ],
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 204
+        }
+      }
+    },
+    {
+      "id": "rdipEventRouter0-8",
+      "position": [
+        1760,
+        0
+      ],
+      "name": "Refuse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "RDIP event": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Route event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route event": {
+      "main": [
+        [
+          {
+            "node": "Request review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Follow up rejection",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start onboarding",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request review": {
+      "main": [
+        [
+          {
+            "node": "Remember delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow up rejection": {
+      "main": [
+        [
+          {
+            "node": "Remember delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start onboarding": {
+      "main": [
+        [
+          {
+            "node": "Remember delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember delivery": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Kigali",
+    "errorWorkflow": "rdipErrorAlert00"
+  }
+}

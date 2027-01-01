@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode, useId } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { AppShell, PrimaryButton, SecondaryButton, SectionCard } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useRole } from "@/context/RoleContext";
@@ -78,7 +79,7 @@ function MappingPage() {
         <div className="flex items-center gap-2">
           <Link
             to="/integrations"
-            className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#168FA8]"
+            className="h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-[#0F6F83] dark:text-cyan-300"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Integrations
           </Link>
@@ -88,7 +89,7 @@ function MappingPage() {
               onClick={() => setTab(t)}
               className={`h-8 px-3 rounded-xl text-xs font-semibold border ${
                 tab === t
-                  ? "bg-[#168FA8] text-white border-[#168FA8]"
+                  ? "bg-[#0F6F83] text-white border-[#168FA8]"
                   : "bg-white dark:bg-slate-800 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -141,7 +142,7 @@ function Mappings({ canManage }: { canManage: boolean }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7B8798]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
           <input
             type="search"
             value={search}
@@ -163,15 +164,17 @@ function Mappings({ canManage }: { canManage: boolean }) {
       )}
       <SectionCard noPad>
         {mappings.isLoading && (
-          <div className="px-4 py-6 text-center text-xs text-slate-400">Loading…</div>
+          <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            Loading…
+          </div>
         )}
         {!mappings.isLoading && filtered.length === 0 && (
-          <div className="px-4 py-8 text-center text-xs text-slate-400">
+          <div className="px-4 py-8 text-center text-xs text-slate-600 dark:text-slate-400">
             {(mappings.data ?? []).length ? "No mappings match." : "No mappings defined yet."}
           </div>
         )}
         {filtered.length > 0 && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-left text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
@@ -219,7 +222,7 @@ function Mappings({ canManage }: { canManage: boolean }) {
                         <button
                           onClick={() => clone.mutate(m)}
                           disabled={clone.isPending}
-                          className="inline-flex items-center gap-1 text-[#168FA8] font-semibold"
+                          className="inline-flex items-center gap-1 text-[#0F6F83] dark:text-cyan-300 font-semibold"
                           title="Clone as the starting point for a new mapping"
                         >
                           <Copy className="h-3.5 w-3.5" /> Clone
@@ -356,6 +359,8 @@ function MappingDetail({
   canManage: boolean;
   onClose: () => void;
 }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   const mapping = useMapping(id);
   const versions = useMappingVersions(id);
   const standards = useStandards();
@@ -434,15 +439,18 @@ function MappingDetail({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="w-full max-w-4xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 p-6 shadow-2xl overflow-y-auto space-y-4">
         <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-[#168FA8]" />
-              <h2 className="font-bold text-base text-slate-900 dark:text-white">
+              <GitBranch className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" />
+              <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
                 {m ? `${m.code} · ${m.name}` : "Loading…"}
               </h2>
               {m && <StatusBadge status={MAPPING_BADGE[m.status]}>{m.status}</StatusBadge>}
@@ -457,7 +465,7 @@ function MappingDetail({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -469,7 +477,7 @@ function MappingDetail({
             <button
               key={v}
               onClick={() => setView(v)}
-              className={`h-8 px-3 rounded-lg font-semibold ${view === v ? "bg-[#168FA8] text-white" : "bg-slate-100 dark:bg-slate-800"}`}
+              className={`h-8 px-3 rounded-lg font-semibold ${view === v ? "bg-[#0F6F83] text-white" : "bg-slate-100 dark:bg-slate-800"}`}
             >
               {v === "draft"
                 ? "Draft"
@@ -636,7 +644,7 @@ function MappingDetail({
                 </div>
                 <button
                   onClick={() => setHistoryId(historyId === v.id ? null : v.id)}
-                  className="mt-1 text-[#168FA8] font-semibold"
+                  className="mt-1 text-[#0F6F83] dark:text-cyan-300 font-semibold"
                 >
                   {historyId === v.id ? "Hide rules" : "View rules"}
                 </button>
@@ -681,7 +689,10 @@ function RulesTable({
   const transformLabel = (key: string) =>
     transforms.find((t) => t.key === key)?.label ?? (key || "Copy as is");
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+    <div
+      tabIndex={0}
+      className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"
+    >
       <table className="w-full text-xs">
         <thead className="bg-slate-100 dark:bg-slate-800 text-left">
           <tr>
@@ -694,7 +705,7 @@ function RulesTable({
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {rules.length === 0 && (
             <tr>
-              <td colSpan={4} className="px-3 py-4 text-center text-slate-400">
+              <td colSpan={4} className="px-3 py-4 text-center text-slate-600 dark:text-slate-400">
                 No fields.
               </td>
             </tr>
@@ -759,7 +770,7 @@ function RulesTable({
                   <td className="px-2">
                     <button
                       onClick={() => onRemove?.(i)}
-                      className="text-slate-400 hover:text-red-600"
+                      className="text-slate-600 dark:text-slate-400 hover:text-red-600"
                       aria-label="Remove field"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -774,7 +785,7 @@ function RulesTable({
       {editable && (
         <button
           onClick={onAdd}
-          className="w-full py-2 text-xs font-semibold text-[#168FA8] border-t border-slate-200 dark:border-slate-700"
+          className="w-full py-2 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 border-t border-slate-200 dark:border-slate-700"
         >
           + Add source field
         </button>
@@ -807,10 +818,14 @@ function SourceSchemas({ canManage }: { canManage: boolean }) {
       </div>
       <SectionCard noPad>
         {templates.isLoading && (
-          <div className="px-4 py-6 text-center text-xs text-slate-400">Loading…</div>
+          <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            Loading…
+          </div>
         )}
         {templates.data?.length === 0 && (
-          <div className="px-4 py-6 text-center text-xs text-slate-400">No source schemas yet.</div>
+          <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            No source schemas yet.
+          </div>
         )}
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {templates.data?.map((t) => (
@@ -823,7 +838,7 @@ function SourceSchemas({ canManage }: { canManage: boolean }) {
                 <span className="font-mono font-bold mr-2">TPL-{t.id}</span>
                 <span className="font-semibold">{t.name}</span> · {name(t.participant_id)}
               </span>
-              <span className="font-mono text-[#168FA8]">v{t.version}</span>
+              <span className="font-mono text-[#0F6F83] dark:text-cyan-300">v{t.version}</span>
             </button>
           ))}
         </div>
@@ -969,7 +984,10 @@ function SchemaEditor({
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
           {columns.data?.length === 0 && (
             <tr>
-              <td colSpan={5} className="px-3 py-4 text-center text-slate-400 font-sans">
+              <td
+                colSpan={5}
+                className="px-3 py-4 text-center text-slate-600 dark:text-slate-400 font-sans"
+              >
                 No columns yet.
               </td>
             </tr>
@@ -977,14 +995,14 @@ function SchemaEditor({
           {columns.data?.map((c) => (
             <tr key={c.id}>
               <td className="px-3 py-2">{c.name}</td>
-              <td className="px-3 py-2 text-[#168FA8]">{c.type}</td>
+              <td className="px-3 py-2 text-[#0F6F83] dark:text-cyan-300">{c.type}</td>
               <td className="px-3 py-2">{c.rule || "—"}</td>
               <td className="px-3 py-2 font-sans">{c.required ? "Required" : "Optional"}</td>
               {canManage && (
                 <td className="px-2">
                   <button
                     onClick={() => remove.mutate(c)}
-                    className="text-slate-400 hover:text-red-600"
+                    className="text-slate-600 dark:text-slate-400 hover:text-red-600"
                     aria-label={`Remove ${c.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -1068,20 +1086,27 @@ function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div
         className={`w-full ${wide ? "max-w-3xl" : "max-w-md"} rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto`}
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-bold text-base text-slate-900 dark:text-white">{title}</h2>
+          <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
+            {title}
+          </h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

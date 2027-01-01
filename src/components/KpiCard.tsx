@@ -32,7 +32,7 @@ export function KpiCard({
   onClick,
 }: Props) {
   const isGood = delta?.tone === "good";
-  const isBad  = delta?.tone === "bad";
+  const isBad = delta?.tone === "bad";
 
   return (
     <motion.div
@@ -54,10 +54,10 @@ export function KpiCard({
           <span
             className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
               isGood
-                ? "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30"
+                ? "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30"
                 : isBad
-                ? "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30"
-                : "bg-slate-100 text-[#526174] border-slate-300"
+                  ? "bg-[#FDECEF] text-[#B4233F] border-[#DC3154]/30"
+                  : "bg-slate-100 text-[#526174] border-slate-300"
             }`}
           >
             {delta.dir === "up" ? (
@@ -69,7 +69,7 @@ export function KpiCard({
           </span>
         ) : (
           <div className="h-5 w-5 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-            <Info className="h-3.5 w-3.5 text-[#7B8798]" />
+            <Info className="h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
           </div>
         )}
       </div>
@@ -85,9 +85,7 @@ export function KpiCard({
       <div className="flex items-center gap-2 font-sans text-xs text-[#526174] dark:text-slate-400 truncate pt-2 border-t border-slate-100 dark:border-slate-800">
         <span
           className={`h-2 w-2 rounded-full shrink-0 ${
-            freshness === "live"
-              ? "bg-[#16A979]"
-              : "bg-[#D97706]"
+            freshness === "live" ? "bg-[#16A979]" : "bg-[#D97706]"
           }`}
         />
         <span className="truncate font-medium text-[#526174] dark:text-slate-300">

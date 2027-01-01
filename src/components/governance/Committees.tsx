@@ -212,7 +212,7 @@ function MemberForm({ committee, onClose }: { committee: Committee; onClose: () 
             onClick={() => setKind(k)}
             className={`h-8 px-3 rounded-lg text-xs font-semibold border cursor-pointer ${
               kind === k
-                ? "bg-[#168FA8] text-white border-[#168FA8]"
+                ? "bg-[#0F6F83] text-white border-[#168FA8]"
                 : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
             }`}
           >
@@ -316,10 +316,12 @@ function MemberRow({
     <tr>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">
-          <Icon className="h-3.5 w-3.5 text-[#7B8798] shrink-0" />
+          <Icon className="h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400 shrink-0" />
           <div className="min-w-0">
             <div className="font-medium text-[#172033] dark:text-white">{member.name}</div>
-            <div className="text-[11px] text-[#7B8798] truncate">{member.email}</div>
+            <div className="text-[11px] text-[#5B6878] dark:text-slate-400 truncate">
+              {member.email}
+            </div>
           </div>
         </div>
       </td>
@@ -348,7 +350,7 @@ function MemberRow({
         <td className="px-4 py-2 text-right">
           <button
             aria-label={`Remove ${member.name}`}
-            className="text-slate-400 hover:text-[#DC3154] cursor-pointer disabled:opacity-50"
+            className="text-slate-600 dark:text-slate-400 hover:text-[#B4233F] cursor-pointer disabled:opacity-50"
             disabled={remove.isPending}
             onClick={() =>
               window.confirm(`Remove ${member.name} from ${committee.name}?`) && remove.mutate()
@@ -393,12 +395,14 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
               <h3 className="font-bold text-[#172033] dark:text-white">{committee.name}</h3>
               <CommitteeChip name={committee.type} type={committee.type} />
               {!committee.is_active && (
-                <span className="text-[11px] font-semibold text-[#7B8798] border border-slate-300 rounded-full px-2">
+                <span className="text-[11px] font-semibold text-[#5B6878] dark:text-slate-400 border border-slate-300 rounded-full px-2">
                   Inactive
                 </span>
               )}
               {committee.is_member && (
-                <span className="text-[11px] font-semibold text-[#168FA8]">You are a member</span>
+                <span className="text-[11px] font-semibold text-[#0F6F83] dark:text-cyan-300">
+                  You are a member
+                </span>
               )}
             </div>
             {committee.description && (
@@ -412,7 +416,11 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
               <span className="font-semibold text-[#172033] dark:text-white">
                 {committee.chair ? committee.chair.name : "No chair assigned"}
               </span>
-              {committee.chair && <span className="text-[#7B8798]">· {committee.chair.email}</span>}
+              {committee.chair && (
+                <span className="text-[#5B6878] dark:text-slate-400">
+                  · {committee.chair.email}
+                </span>
+              )}
             </div>
           </div>
           {canManage && (
@@ -426,7 +434,7 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
                 Edit
               </button>
               <button
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#DC3154] hover:underline cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#B4233F] dark:text-rose-300 hover:underline cursor-pointer disabled:opacity-50"
                 disabled={remove.isPending}
                 onClick={() =>
                   window.confirm(
@@ -446,7 +454,7 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
               <div
                 className={`text-lg font-bold ${
                   label === "Overdue" && value > 0
-                    ? "text-[#DC3154]"
+                    ? "text-[#B4233F] dark:text-rose-300"
                     : "text-[#172033] dark:text-white"
                 }`}
               >
@@ -469,7 +477,7 @@ function CommitteeCard({ committee, canManage }: { committee: Committee; canMana
             : "Only the chair is recorded."}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-[#526174] dark:text-slate-300">
               <tr>
@@ -513,7 +521,8 @@ export function CommitteesPanel({ canManage }: { canManage: boolean }) {
     <SectionCard
       title={
         <>
-          <Users className="h-5 w-5 text-[#168FA8]" /> Committees & membership register
+          <Users className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Committees & membership
+          register
         </>
       }
       action={

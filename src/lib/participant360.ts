@@ -4,7 +4,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Deadline, DocumentRow, Incident, Requirement } from "./compliance";
+import {
+  STATUS_STYLE,
+  type Deadline,
+  type DocumentRow,
+  type Incident,
+  type Requirement,
+} from "./compliance";
 import type { IntegrationRow, Participant } from "./types";
 
 export const INSUFFICIENT_MESSAGE = "Insufficient data — score pending.";
@@ -226,6 +232,36 @@ export interface ParticipantComplianceStatus {
   overdue: Deadline[];
   documents: DocumentRow[];
 }
+
+export type ComplianceStanding =
+  | "Compliant"
+  | "Attention needed"
+  | "Non-compliant"
+  | "Not assessed";
+
+export interface StandingInput {
+  summary: Pick<
+    ParticipantComplianceStatus["summary"],
+    "requirements" | "overdue" | "needs_correction"
+  >;
+  documents: Pick<DocumentRow, "expiry_status">[];
+}
+
+export function complianceStanding({ summary, documents }: StandingInput): ComplianceStanding {
+  const has = (...statuses: DocumentRow["expiry_status"][]) =>
+    documents.some((d) => statuses.includes(d.expiry_status));
+  if (!summary.requirements && !documents.length) return "Not assessed";
+  if (summary.overdue || has("Expired")) return "Non-compliant";
+  if (summary.needs_correction || has("Missing", "Expiring Soon")) return "Attention needed";
+  return "Compliant";
+}
+
+export const STANDING_STYLE: Record<ComplianceStanding, string> = {
+  Compliant: STATUS_STYLE.Approved,
+  "Attention needed": STATUS_STYLE["Expiring Soon"],
+  "Non-compliant": STATUS_STYLE.Expired,
+  "Not assessed": STATUS_STYLE.Pending,
+};
 
 export interface ParticipantProfile extends Participant {
   risk_score: number | null;

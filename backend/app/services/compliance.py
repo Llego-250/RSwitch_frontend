@@ -470,6 +470,20 @@ def _uploaded_by(obj: ItemObj, user: User) -> bool:
     return bool(obj.uploaded_by) and obj.uploaded_by in (user.full_name, user.email)
 
 
+def awaiting_review(session: Session) -> list[ItemObj]:
+    """Valid files nobody has decided on yet. Operational API feeds outside
+    any obligation aren't compliance submissions."""
+    submissions = session.exec(select(Submission).where(Submission.status.in_(IN_REVIEW), Submission.result == SubmissionResult.passed)
+                               .order_by(Submission.uploaded_at)).all()
+    documents = session.exec(select(ComplianceDocument).where(ComplianceDocument.review_status.in_(IN_REVIEW))
+                             .order_by(ComplianceDocument.uploaded_at)).all()
+    return [s for s in submissions if s.requirement_id or not automated_integration(session, s)] + list(documents)
+
+
+def cannot_review_own(session: Session, obj: ItemObj, user: User) -> bool:
+    return maker_checker_on(session) and _uploaded_by(obj, user)
+
+
 def maker_checker_on(session: Session) -> bool:
     from app.services.settings_store import get_setting
 
@@ -490,7 +504,7 @@ def review(session: Session, obj: ItemObj, decision: str, user: User, *, notes: 
     if not item.passed:
         raise validation_error([problem("decision", "status", "Only submissions that passed validation can be reviewed. "
                                         "Ask the institution for a corrected file instead.")])
-    if maker_checker_on(session) and _uploaded_by(obj, user):
+    if cannot_review_own(session, obj, user):
         raise CodedHTTPException(403, f"You uploaded {item.ref}, so another Compliance user must review it.", "maker_checker")
     current = item.status
     if decision == UNDER_REVIEW and current != SUBMITTED:
@@ -1037,8 +1051,8 @@ def _events(session: Session, participant_id: Optional[int] = None, *, register_
     lk = Lookups(session)
     requirements = {r.id: r for r in session.exec(select(ComplianceRequirement)).all()}
     links = session.exec(select(ComplianceCycleItem)).all()
-    cycle_by_sub = {l.submission_id: l.cycle_id for l in links if l.submission_id}
-    cycle_by_doc = {l.document_id: l.cycle_id for l in links if l.document_id}
+    cycle_by_sub = {link.submission_id: link.cycle_id for link in links if link.submission_id}
+    cycle_by_doc = {link.document_id: link.cycle_id for link in links if link.document_id}
     cycles = {c.id: c for c in session.exec(select(ComplianceCycle)).all()}
     events: list[dict] = []
 

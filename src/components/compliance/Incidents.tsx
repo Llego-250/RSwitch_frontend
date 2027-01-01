@@ -79,7 +79,7 @@ export function IncidentsPanel({
     <SectionCard
       title={
         <span className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-[#DC3154]" /> Incidents
+          <ShieldAlert className="h-4 w-4 text-[#B4233F] dark:text-rose-300" /> Incidents
         </span>
       }
       action={
@@ -88,7 +88,7 @@ export function IncidentsPanel({
             Record incident
           </SmallButton>
         ) : (
-          <span className="text-[11px] text-[#7B8798]">
+          <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
             Compliance records incidents · owners act on their own
           </span>
         )
@@ -160,7 +160,7 @@ export function IncidentsPanel({
         </EmptyState>
       )}
       {rows.length > 0 && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
@@ -198,32 +198,36 @@ export function IncidentsPanel({
                   <td className={tdCls}>
                     {fmtDate(i.raised_at)}
                     {i.incident_date && (
-                      <div className="text-[11px] text-[#7B8798]">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                         occurred {fmtDay(i.incident_date)}
                       </div>
                     )}
                   </td>
                   <td className={tdCls}>
                     {i.owner?.name ??
-                      (i.assignee || <span className="text-[#7B8798]">Unassigned</span>)}
+                      (i.assignee || (
+                        <span className="text-[#5B6878] dark:text-slate-400">Unassigned</span>
+                      ))}
                   </td>
                   <td className={tdCls}>
                     <StatusPill status={i.status} />
                   </td>
                   <td className={tdCls}>
                     {i.action_counts.total === 0 ? (
-                      <span className="text-[11px] text-[#7B8798]">No actions yet</span>
+                      <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
+                        No actions yet
+                      </span>
                     ) : (
                       <div>
                         <div>
                           {i.action_counts.completed}/{i.action_counts.total} completed
                         </div>
                         {i.action_counts.overdue > 0 ? (
-                          <div className="text-[11px] font-semibold text-[#DC3154]">
+                          <div className="text-[11px] font-semibold text-[#B4233F] dark:text-rose-300">
                             {i.action_counts.overdue} overdue
                           </div>
                         ) : i.next_action_due ? (
-                          <div className="text-[11px] text-[#7B8798]">
+                          <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                             next due {fmtDay(i.next_action_due)}
                           </div>
                         ) : null}
@@ -561,10 +565,10 @@ export function IncidentDetailModal({
                 <span
                   className={`px-2 py-1 rounded-lg border ${
                     n === step
-                      ? "bg-[#168FA8] text-white border-[#168FA8]"
+                      ? "bg-[#0F6F83] text-white border-[#168FA8]"
                       : n < step
-                        ? "bg-[#E8F7F1] text-[#12825E] border-[#16A979]/30"
-                        : "bg-white dark:bg-slate-800 text-[#7B8798] border-[#DCE3E8] dark:border-slate-700"
+                        ? "bg-[#E8F7F1] text-[#0E7A57] border-[#16A979]/30"
+                        : "bg-white dark:bg-slate-800 text-[#5B6878] dark:text-slate-400 border-[#DCE3E8] dark:border-slate-700"
                   }`}
                 >
                   {n < step && <Check className="inline h-3 w-3 mr-0.5" />}
@@ -603,7 +607,9 @@ export function IncidentDetailModal({
           )}
           {i.resolution_summary && (
             <div className="rounded-xl border border-[#16A979]/30 bg-[#E8F7F1] dark:bg-emerald-950/30 px-3 py-2 text-xs">
-              <span className="font-semibold text-[#12825E]">Resolution summary: </span>
+              <span className="font-semibold text-[#0E7A57] dark:text-emerald-300">
+                Resolution summary:{" "}
+              </span>
               {i.resolution_summary}
             </div>
           )}
@@ -656,13 +662,15 @@ export function IncidentDetailModal({
               )}
             </div>
             {i.status === "Open" && (
-              <p className="text-[11px] text-[#7B8798]">
+              <p className="text-[11px] text-[#5B6878] dark:text-slate-400">
                 Remediation actions can be added once the assigned owner has acknowledged the
                 incident.
               </p>
             )}
             {i.actions.length === 0 ? (
-              <p className="text-xs text-[#7B8798]">No remediation actions yet.</p>
+              <p className="text-xs text-[#5B6878] dark:text-slate-400">
+                No remediation actions yet.
+              </p>
             ) : (
               <ul className="divide-y divide-[#EEF2F5] dark:divide-slate-800 rounded-xl border border-[#DCE3E8] dark:border-slate-700">
                 {i.actions.map((a) => (
@@ -676,11 +684,15 @@ export function IncidentDetailModal({
                       </span>
                       <StatusPill status={a.status} />
                     </div>
-                    <div className="text-[11px] text-[#7B8798]">
+                    <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                       Owner {a.owner?.name ?? "—"} · due {fmtDay(a.due_date)}
                       {a.status !== "Completed" && (
                         <span
-                          className={a.status === "Overdue" ? "text-[#DC3154] font-semibold" : ""}
+                          className={
+                            a.status === "Overdue"
+                              ? "text-[#B4233F] dark:text-rose-300 font-semibold"
+                              : ""
+                          }
                         >
                           {" "}
                           · {dueText(a.days_until_due, a.status === "Overdue")}
@@ -784,7 +796,7 @@ export function IncidentDetailModal({
 function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wide font-semibold text-[#7B8798]">
+      <div className="text-[10px] uppercase tracking-wide font-semibold text-[#5B6878] dark:text-slate-400">
         {label}
       </div>
       <div className="text-[#172033] dark:text-slate-100">{children}</div>

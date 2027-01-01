@@ -1,7 +1,8 @@
 // Small building blocks shared by the Governance page's panels and dialogs.
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { AlertTriangle, Lock, X } from "lucide-react";
+import { Dialog } from "@/components/Dialog";
 import { committeeColor, type ActionStatus } from "@/lib/governance";
 
 export const inputCls =
@@ -11,7 +12,7 @@ export const textareaCls =
   "w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-[#DCE3E8] dark:border-slate-700 text-sm text-[#172033] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#168FA8]/40";
 
 export const linkBtnCls =
-  "inline-flex items-center gap-1 text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer disabled:opacity-50";
+  "inline-flex items-center gap-1 text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer disabled:opacity-50";
 
 export function GovModal({
   title,
@@ -28,19 +29,22 @@ export function GovModal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  const titleId = useId();
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-start sm:items-center justify-center p-4 overflow-y-auto"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
+      <Dialog
+        labelledBy={titleId}
+        onClose={onClose}
         className={`w-full ${wide ? "max-w-3xl" : "max-w-lg"} rounded-2xl bg-white dark:bg-slate-900 border border-[#DCE3E8] dark:border-slate-700 shadow-2xl my-8`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#DCE3E8] dark:border-slate-800">
           <div>
-            <h2 className="font-bold text-base text-[#172033] dark:text-white">{title}</h2>
+            <h2 id={titleId} className="font-bold text-base text-[#172033] dark:text-white">
+              {title}
+            </h2>
             {subtitle && (
               <div className="text-xs text-[#526174] dark:text-slate-400 mt-0.5">{subtitle}</div>
             )}
@@ -48,7 +52,7 @@ export function GovModal({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -59,7 +63,7 @@ export function GovModal({
             {footer}
           </div>
         )}
-      </div>
+      </Dialog>
     </div>
   );
 }
@@ -83,9 +87,9 @@ export function Field({
       </span>
       {children}
       {error ? (
-        <span className="block mt-1 text-xs text-[#DC3154]">{error}</span>
+        <span className="block mt-1 text-xs text-[#B4233F] dark:text-rose-300">{error}</span>
       ) : hint ? (
-        <span className="block mt-1 text-xs text-[#7B8798]">{hint}</span>
+        <span className="block mt-1 text-xs text-[#5B6878] dark:text-slate-400">{hint}</span>
       ) : null}
     </label>
   );
@@ -94,7 +98,7 @@ export function Field({
 export function FormError({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-[#DC3154]/30 bg-[#FDECEF] dark:bg-red-950/40 px-3 py-2 text-xs text-[#DC3154]">
+    <div className="flex items-start gap-2 rounded-xl border border-[#DC3154]/30 bg-[#FDECEF] dark:bg-red-950/40 px-3 py-2 text-xs text-[#B4233F] dark:text-rose-300">
       <AlertTriangle className="h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -103,9 +107,11 @@ export function FormError({ message }: { message: string | null | undefined }) {
 
 const STATUS_STYLE: Record<ActionStatus, string> = {
   Open: "bg-slate-100 text-[#526174] border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600",
-  "In Progress": "bg-[#E7F5F8] text-[#168FA8] border-[#168FA8]/30 dark:bg-cyan-950/40",
-  Completed: "bg-[#E8F7F1] text-[#16A979] border-[#16A979]/30 dark:bg-emerald-950/40",
-  Overdue: "bg-[#FDECEF] text-[#DC3154] border-[#DC3154]/30 dark:bg-red-950/40",
+  "In Progress":
+    "bg-[#E7F5F8] text-[#0F6F83] dark:text-cyan-300 border-[#168FA8]/30 dark:bg-cyan-950/40",
+  Completed:
+    "bg-[#E8F7F1] text-[#0E7A57] dark:text-emerald-300 border-[#16A979]/30 dark:bg-emerald-950/40",
+  Overdue: "bg-[#FDECEF] text-[#B4233F] dark:text-rose-300 border-[#DC3154]/30 dark:bg-red-950/40",
 };
 
 export function ActionStatusPill({ status }: { status: ActionStatus }) {
@@ -120,7 +126,9 @@ export function ActionStatusPill({ status }: { status: ActionStatus }) {
 
 export function AccessBadge({ level }: { level: string }) {
   if (level !== "Restricted") {
-    return <span className="text-[11px] font-medium text-[#7B8798]">Internal</span>;
+    return (
+      <span className="text-[11px] font-medium text-[#5B6878] dark:text-slate-400">Internal</span>
+    );
   }
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF3DF] text-[#B45309] border border-[#D97706]/30 dark:bg-amber-950/40">
@@ -159,7 +167,10 @@ export function EmptyState({
 }
 
 export function LoadState({ loading, error }: { loading: boolean; error: unknown }) {
-  if (loading) return <div className="py-8 text-center text-xs text-[#7B8798]">Loading…</div>;
+  if (loading)
+    return (
+      <div className="py-8 text-center text-xs text-[#5B6878] dark:text-slate-400">Loading…</div>
+    );
   if (error)
     return (
       <div className="p-4">

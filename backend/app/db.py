@@ -164,6 +164,12 @@ def _upgrade_compliance() -> None:
 def _reencrypt_legacy_secrets(session: Session) -> None:
     from app.core import crypto
     from app.models.integration import Integration
+    from app.models.user import User
+
+    for user in session.exec(select(User).where(User.mfa_secret != None)).all():  # noqa: E711
+        if crypto.is_legacy(user.mfa_secret):
+            user.mfa_secret = crypto.encrypt(user.mfa_secret)
+            session.add(user)
 
     for integration in session.exec(select(Integration)).all():
         for name in ("endpoint_url_encrypted", "credentials_encrypted"):

@@ -21,7 +21,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
         </span>
       </div>
       <div className="text-[#172033] dark:text-slate-100">{incident.description}</div>
-      <div className="text-[11px] text-[#7B8798]">
+      <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
         {incident.incident_date ? `Occurred ${incident.incident_date} · ` : ""}raised{" "}
         {fmtDate(incident.raised_at)} · owner{" "}
         {incident.owner?.name ?? (incident.assignee || "unassigned")}
@@ -49,7 +49,7 @@ export function IncidentsCard({
     <SectionCard
       title={
         <>
-          <Siren className="h-5 w-5 text-[#168FA8]" /> Incidents
+          <Siren className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Incidents
         </>
       }
       action={
@@ -59,7 +59,7 @@ export function IncidentsCard({
               key={t}
               onClick={() => setTab(t)}
               className={`px-2.5 py-1 cursor-pointer ${
-                tab === t ? "bg-[#168FA8] text-white" : "text-[#526174] dark:text-slate-300"
+                tab === t ? "bg-[#0F6F83] text-white" : "text-[#526174] dark:text-slate-300"
               }`}
             >
               {t === "open" ? "Open" : "Resolved / closed"} ({incidents[t].length})

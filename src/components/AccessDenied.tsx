@@ -22,7 +22,7 @@ function Message() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-xl bg-[#168FA8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F6F83]"
+            className="inline-flex items-center justify-center rounded-xl bg-[#0F6F83] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B5A6B]"
           >
             Back to dashboard
           </Link>

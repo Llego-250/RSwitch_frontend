@@ -140,6 +140,7 @@ def escalate_overdue(session: Session, today: date) -> int:
     seniors = notify.senior_users(session, UserRole.compliance)
     senior_ids = {u.id for u in seniors}
     others = [u for u in compliance if u.id not in senior_ids]
+    escalate_after = int(get_setting(session, "compliance")["escalate_after_days"])
     sent = 0
     for cycle, requirement, participant in _open_cycles(session):
         if cycle.status != OVERDUE:
@@ -152,9 +153,10 @@ def escalate_overdue(session: Session, today: date) -> int:
         key = f"{cycle.id}:{cycle.due_date.isoformat()}"
         sent += send_each(session, "submission_overdue", others, title=f"Submission overdue — {participant.name}",
                           message=detail, link="/compliance", severity="alert", dedupe_key=f"submission_overdue:{key}")
-        sent += send_each(session, "submission_overdue", seniors, title=f"Escalation: submission overdue — {participant.name}",
-                          message=detail + " Escalated to senior Compliance (§6.5).", link="/compliance", severity="alert",
-                          dedupe_key=f"submission_overdue_escalation:{key}")
+        if days >= escalate_after:
+            sent += send_each(session, "submission_overdue", seniors, title=f"Escalation: submission overdue — {participant.name}",
+                              message=detail + " Escalated to senior Compliance (§6.5).", link="/compliance", severity="alert",
+                              dedupe_key=f"submission_overdue_escalation:{key}")
         if cycle.stage in OUTSTANDING and participant.status == "Active" and (contact := _contact(session, participant)):
             week = days // PARTICIPANT_OVERDUE_REPEAT_DAYS
             sent += send_each(

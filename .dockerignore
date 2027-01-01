@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!.npmrc
+!index.html
+!vite.config.ts
+!tsconfig.json
+!components.json
+!src
+!public
+!packages
+!deploy
+**/node_modules
+deploy/certs

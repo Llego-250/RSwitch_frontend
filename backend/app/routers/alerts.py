@@ -13,7 +13,6 @@ from app.core.errors import problem, validation_error
 from app.core.permissions import CAPS, require_cap
 from app.db import get_session
 from app.models.alert import AnomalyAlert
-from app.models.enums import UserRole
 from app.models.participant import Participant
 from app.models.submission import Submission
 from app.models.user import User

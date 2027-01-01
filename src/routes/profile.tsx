@@ -155,8 +155,10 @@ function ProfileRoute() {
               <h3 className="text-base font-bold text-neutral-900 dark:text-white">
                 {user?.fullName}
               </h3>
-              <p className="text-xs text-[#168FA8] font-medium font-mono mt-0.5">{user?.email}</p>
-              <div className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E7F5F8] text-[#168FA8] text-xs font-semibold border border-[#CDECF1]">
+              <p className="text-xs text-[#0F6F83] dark:text-cyan-300 font-medium font-mono mt-0.5">
+                {user?.email}
+              </p>
+              <div className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E7F5F8] text-[#0F6F83] text-xs font-semibold border border-[#CDECF1]">
                 {user?.roleTitle}
                 {user?.isSenior ? " · Senior" : ""}
               </div>
@@ -204,7 +206,7 @@ function ProfileRoute() {
               ) : (
                 <Button
                   onClick={() => setShowMfaModal(true)}
-                  className="w-full bg-[#168FA8] hover:bg-[#0F6F83] text-white gap-2"
+                  className="w-full bg-[#0F6F83] hover:bg-[#0B5A6B] text-white gap-2"
                 >
                   <ShieldCheck className="h-4 w-4" /> Set up two-factor authentication
                 </Button>
@@ -323,7 +325,7 @@ function ProfileRoute() {
               <div className="flex justify-end pt-2">
                 <Button
                   onClick={handleSaveProfile}
-                  className="bg-[#168FA8] hover:bg-[#0F6F83] text-white"
+                  className="bg-[#0F6F83] hover:bg-[#0B5A6B] text-white"
                 >
                   Save changes
                 </Button>

@@ -69,7 +69,7 @@ Most npm advisories came from the unused mobile application.
 | Still open | Why it is low risk |
 |---|---|
 | `zod` 3, high | Memory use when checking very large lists. It runs in the user's own browser. The fix needs a new major version |
-| `python-jose` and `ecdsa`, no fix available | Concern public-key signatures. RDIP uses a shared secret and accepts one algorithm only |
+| `python-jose` and `ecdsa`, no fix available | Concern public-key signatures. RDIP uses a shared secret and accepts one algorithm only. **Since removed: RDIP now uses PyJWT** |
 | `pillow`, no fix listed | Comes with the PDF and QR code packages. RDIP does not open uploaded images. The details of the advisory were not public |
 | bandit, 9 Medium (SQL text) | The statements are built from constants in `app/db.py`, never from user input |
 | bandit, 1 Medium (URL) | The address is checked to be http or https when it is saved |

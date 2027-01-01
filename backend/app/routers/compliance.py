@@ -19,7 +19,7 @@ from app.core.permissions import require_cap
 from app.db import get_session
 from app.models.compliance import ComplianceCycle, ComplianceRequirement
 from app.models.document import ComplianceDocument, RequiredDocumentType
-from app.models.enums import IssueSeverity, IssueStatus, SubmissionResult, UNRESOLVED_INCIDENT_STATUSES
+from app.models.enums import IssueSeverity, IssueStatus, UNRESOLVED_INCIDENT_STATUSES
 from app.models.issue import Issue, RemediationAction
 from app.models.participant import Participant
 from app.models.submission import Submission
@@ -429,18 +429,8 @@ def review_queue(participant_id: Optional[int] = None, session: Session = Depend
     rejected — contact the institution, then record it. awaiting_correction:
     cycles in Pending Correction."""
     lk = svc.Lookups(session)
-    subs = session.exec(select(Submission).where(Submission.status.in_(svc.IN_REVIEW),
-                                                 Submission.result == SubmissionResult.passed)
-                        .order_by(Submission.uploaded_at)).all()
-    docs = session.exec(select(ComplianceDocument).where(ComplianceDocument.review_status.in_(svc.IN_REVIEW))
-                        .order_by(ComplianceDocument.uploaded_at)).all()
-    awaiting = []
-    for obj in [*subs, *docs]:
-        if participant_id is not None and obj.participant_id != participant_id:
-            continue
-        if isinstance(obj, Submission) and not obj.requirement_id and svc.automated_integration(session, obj):
-            continue  # operational API feeds not tied to an obligation aren't compliance submissions
-        awaiting.append(_queue_entry(session, obj, lk))
+    awaiting = [_queue_entry(session, obj, lk) for obj in svc.awaiting_review(session)
+                if participant_id is None or obj.participant_id == participant_id]
     awaiting.sort(key=lambda e: (e["item"]["status"] != svc.UNDER_REVIEW, e["item"]["uploaded_at"]))
 
     follow_up, correction = [], []

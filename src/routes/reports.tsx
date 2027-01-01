@@ -77,7 +77,7 @@ function Reports() {
             </TabButton>
           ))}
           {c && !canGenerate && (
-            <span className="ml-auto text-[11px] text-[#7B8798]">
+            <span className="ml-auto text-[11px] text-[#5B6878] dark:text-slate-400">
               View only · you can download the reports your role may view
             </span>
           )}

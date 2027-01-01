@@ -270,7 +270,9 @@ export function MeetingForm({
         hint="Participant representatives are invited by email."
       >
         {!committee ? (
-          <div className="text-xs text-[#7B8798]">Choose a committee to pick from its members.</div>
+          <div className="text-xs text-[#5B6878] dark:text-slate-400">
+            Choose a committee to pick from its members.
+          </div>
         ) : (
           <div className="rounded-xl border border-[#DCE3E8] dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
             {committee.chair && (
@@ -361,10 +363,12 @@ function AttendeeOption({
   return (
     <label className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
       <input type="checkbox" checked={checked} onChange={onChange} />
-      <Icon className="h-3.5 w-3.5 text-[#7B8798]" />
+      <Icon className="h-3.5 w-3.5 text-[#5B6878] dark:text-slate-400" />
       <span className="min-w-0">
         <span className="block text-xs font-semibold text-[#172033] dark:text-white">{name}</span>
-        <span className="block text-[11px] text-[#7B8798] truncate">{detail}</span>
+        <span className="block text-[11px] text-[#5B6878] dark:text-slate-400 truncate">
+          {detail}
+        </span>
       </span>
     </label>
   );
@@ -394,7 +398,9 @@ function DecisionsEditor({ meeting, onDone }: { meeting: GovMeeting; onDone: () 
     <div className="space-y-2">
       {rows.map((text, i) => (
         <div key={i} className="flex items-start gap-2">
-          <span className="mt-2 text-xs font-mono text-[#7B8798] w-5 text-right">{i + 1}.</span>
+          <span className="mt-2 text-xs font-mono text-[#5B6878] dark:text-slate-400 w-5 text-right">
+            {i + 1}.
+          </span>
           <textarea
             rows={2}
             className={textareaCls}
@@ -404,7 +410,7 @@ function DecisionsEditor({ meeting, onDone }: { meeting: GovMeeting; onDone: () 
           />
           <button
             aria-label="Remove decision"
-            className="mt-2 text-slate-400 hover:text-[#DC3154] cursor-pointer"
+            className="mt-2 text-slate-600 dark:text-slate-400 hover:text-[#B4233F] cursor-pointer"
             onClick={() => setRows(rows.filter((_, j) => j !== i))}
           >
             <Trash2 className="h-4 w-4" />
@@ -539,7 +545,9 @@ export function MeetingDetail({
                 {m.location}
               </span>
             )}
-            <span className="text-[#7B8798]">Scheduled by {m.created_by || "unknown"}</span>
+            <span className="text-[#5B6878] dark:text-slate-400">
+              Scheduled by {m.created_by || "unknown"}
+            </span>
           </div>
 
           <Section title="Agenda">
@@ -550,7 +558,7 @@ export function MeetingDetail({
 
           <Section title={`Attendees (${m.attendees.length})`}>
             {m.attendees.length === 0 ? (
-              <p className="text-xs text-[#7B8798]">No attendees recorded.</p>
+              <p className="text-xs text-[#5B6878] dark:text-slate-400">No attendees recorded.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {m.attendees.map((a) => (
@@ -585,11 +593,13 @@ export function MeetingDetail({
             {m.minutes ? (
               <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-[#DCE3E8] dark:border-slate-700">
                 <span className="inline-flex items-center gap-2 text-xs">
-                  <FileText className="h-4 w-4 text-[#168FA8]" />
+                  <FileText className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" />
                   <span className="font-semibold text-[#172033] dark:text-white">
                     {m.minutes.title}
                   </span>
-                  <span className="font-mono text-[#168FA8]">{m.minutes.version}</span>
+                  <span className="font-mono text-[#0F6F83] dark:text-cyan-300">
+                    {m.minutes.version}
+                  </span>
                   <AccessBadge level={m.minutes.access_level} />
                 </span>
                 <span className="flex items-center gap-3">
@@ -606,7 +616,7 @@ export function MeetingDetail({
                 </span>
               </div>
             ) : (
-              <p className="text-xs text-[#7B8798]">
+              <p className="text-xs text-[#5B6878] dark:text-slate-400">
                 {m.status === "Upcoming"
                   ? "Minutes are uploaded after the meeting."
                   : "No minutes available."}
@@ -628,7 +638,7 @@ export function MeetingDetail({
             {editingDecisions ? (
               <DecisionsEditor meeting={m} onDone={() => setEditingDecisions(false)} />
             ) : m.decisions.length === 0 ? (
-              <p className="text-xs text-[#7B8798]">No decisions recorded.</p>
+              <p className="text-xs text-[#5B6878] dark:text-slate-400">No decisions recorded.</p>
             ) : (
               <ol className="list-decimal pl-5 space-y-1 text-sm text-[#172033] dark:text-slate-200">
                 {m.decisions.map((d, i) => (
@@ -650,7 +660,9 @@ export function MeetingDetail({
             }
           >
             {m.action_item_list.length === 0 ? (
-              <p className="text-xs text-[#7B8798]">No action items from this meeting.</p>
+              <p className="text-xs text-[#5B6878] dark:text-slate-400">
+                No action items from this meeting.
+              </p>
             ) : (
               <div className="rounded-xl border border-[#DCE3E8] dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
                 {m.action_item_list.map((i) => (
@@ -683,9 +695,12 @@ export function MeetingDetail({
                 {otherDocs.map((d) => (
                   <li key={d.id} className="flex items-center justify-between gap-2 text-xs">
                     <span className="inline-flex items-center gap-2">
-                      <FileText className="h-3.5 w-3.5 text-[#168FA8]" />
-                      {d.title} <span className="font-mono text-[#168FA8]">{d.version}</span>
-                      <span className="text-[#7B8798]">{d.category}</span>
+                      <FileText className="h-3.5 w-3.5 text-[#0F6F83] dark:text-cyan-300" />
+                      {d.title}{" "}
+                      <span className="font-mono text-[#0F6F83] dark:text-cyan-300">
+                        {d.version}
+                      </span>
+                      <span className="text-[#5B6878] dark:text-slate-400">{d.category}</span>
                       <AccessBadge level={d.access_level} />
                     </span>
                     <button className={linkBtnCls} onClick={() => download(d)}>
@@ -756,7 +771,7 @@ export function UpcomingMeetings({
                   {fmtDateTime(m.scheduled_at)}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-[#7B8798]">
+              <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-[#5B6878] dark:text-slate-400">
                 <CommitteeChip
                   name={m.committee}
                   type={m.committee_id !== null ? types.get(m.committee_id) : null}
@@ -823,7 +838,7 @@ export function MeetingCalendar({
     <SectionCard
       title={
         <>
-          <CalendarDays className="h-5 w-5 text-[#168FA8]" /> Meeting calendar
+          <CalendarDays className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Meeting calendar
         </>
       }
       action={
@@ -862,7 +877,7 @@ export function MeetingCalendar({
         >
           Today
         </button>
-        <span className="text-xs text-[#7B8798]">
+        <span className="text-xs text-[#5B6878] dark:text-slate-400">
           {meetings.isLoading
             ? "Loading…"
             : `${monthCount} meeting${monthCount === 1 ? "" : "s"} this month`}
@@ -909,7 +924,7 @@ export function MeetingCalendar({
                     <span
                       className={`text-[11px] font-semibold h-5 min-w-5 px-1 inline-flex items-center justify-center rounded-full ${
                         key === todayKey
-                          ? "bg-[#168FA8] text-white"
+                          ? "bg-[#0F6F83] text-white"
                           : inMonth
                             ? "text-[#172033] dark:text-slate-200"
                             : "text-[#A0AAB8] dark:text-slate-600"
@@ -921,7 +936,7 @@ export function MeetingCalendar({
                       <button
                         aria-label={`Schedule a meeting on ${key}`}
                         onClick={() => onCreate(day)}
-                        className="opacity-0 group-hover:opacity-100 text-[#168FA8] cursor-pointer"
+                        className="opacity-0 group-hover:opacity-100 text-[#0F6F83] dark:text-cyan-300 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>

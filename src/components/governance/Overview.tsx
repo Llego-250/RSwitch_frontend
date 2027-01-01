@@ -69,7 +69,8 @@ function OverdueByCommittee() {
     <SectionCard
       title={
         <>
-          <AlertTriangle className="h-5 w-5 text-[#DC3154]" /> Overdue action items by committee
+          <AlertTriangle className="h-5 w-5 text-[#B4233F] dark:text-rose-300" /> Overdue action
+          items by committee
         </>
       }
       action={
@@ -91,7 +92,7 @@ function OverdueByCommittee() {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="flex flex-wrap items-center gap-2">
                 <CommitteeChip name={g.committee} type={g.committee_type} />
-                <span className="text-xs font-bold text-[#DC3154]">
+                <span className="text-xs font-bold text-[#B4233F] dark:text-rose-300">
                   {g.count} overdue · up to {g.max_days_overdue} day
                   {g.max_days_overdue === 1 ? "" : "s"} late
                 </span>
@@ -110,7 +111,7 @@ function OverdueByCommittee() {
                   <div className="sm:col-span-5 font-medium text-[#172033] dark:text-white">
                     {i.description}
                     {i.meeting_title && (
-                      <div className="text-[11px] text-[#7B8798] font-normal">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400 font-normal">
                         From: {i.meeting_title}
                       </div>
                     )}
@@ -143,7 +144,7 @@ function MyActionItems({ myEmail }: { myEmail: string | undefined }) {
     <SectionCard
       title={
         <>
-          <ClipboardList className="h-5 w-5 text-[#168FA8]" /> Assigned to me
+          <ClipboardList className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Assigned to me
         </>
       }
       noPad
@@ -190,7 +191,8 @@ export function OverviewPanel({
           <SectionCard
             title={
               <>
-                <CalendarDays className="h-5 w-5 text-[#168FA8]" /> Upcoming meetings
+                <CalendarDays className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" /> Upcoming
+                meetings
               </>
             }
           >

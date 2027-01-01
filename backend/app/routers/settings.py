@@ -7,7 +7,6 @@ log. Technical/Admin edits; Management may view (§12.1); module sections
 import hashlib
 import importlib
 import re
-import secrets
 from typing import Optional
 from zoneinfo import available_timezones
 
@@ -18,11 +17,12 @@ from sqlmodel import Session, select
 
 from app.core.errors import problem, validation_error
 from app.core.permissions import API_KEY_SCOPES, has_cap, require_cap
-from app.core.security import FORBIDDEN, get_current_user, hash_api_key
+from app.core.security import FORBIDDEN, get_current_user
 from app.db import get_session
 from app.models.admin import ApiKey, EmailOutbox
 from app.models.user import User
 from app.services import audit, notify, reporting
+from app.services.api_keys import new_key
 from app.services.settings_store import DEFAULTS, all_settings, get_setting, put_setting
 from app.services.upload_guard import BLOCK, FLAG
 from app.storage import get_file, put_file
@@ -180,9 +180,10 @@ def _check(key: str, value: dict) -> list[dict]:
             if field in value:
                 problems.extend(_lead_times(f"reminders.{field}", value[field]))
     elif key == "compliance":
-        days = value.get("expiring_soon_days")
-        if days is not None and not (isinstance(days, int) and 1 <= days <= 365):
-            problems.append(problem("compliance.expiring_soon_days", "range", "Enter a whole number of days from 1 to 365."))
+        for field, highest in (("expiring_soon_days", 365), ("escalate_after_days", 90)):
+            days = value.get(field)
+            if days is not None and not (isinstance(days, int) and 1 <= days <= highest):
+                problems.append(problem(f"compliance.{field}", "range", f"Enter a whole number of days from 1 to {highest}."))
     elif key == "upload_guard":
         problems.extend(problem(f"upload_guard.{field}", "enum", "Choose block or flag.")
                         for field, v in value.items() if field in defaults and v not in (BLOCK, FLAG))
@@ -337,9 +338,7 @@ def create_key(body: ApiKeyBody, request: Request, session: Session = Depends(ge
     name = body.name.strip()
     if not name or len(name) > 80:
         raise validation_error([problem("name", "required", "Name the key (up to 80 characters).")])
-    plaintext = "rdip_" + secrets.token_urlsafe(32)
-    key = ApiKey(name=name, prefix=plaintext[:9], key_hash=hash_api_key(plaintext), user_id=admin.id,
-                 scopes=_scopes(body.scopes, admin))
+    key, plaintext = new_key(name, _scopes(body.scopes, admin), admin)
     session.add(key)
     session.commit()
     session.refresh(key)

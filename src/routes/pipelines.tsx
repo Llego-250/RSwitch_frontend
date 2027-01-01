@@ -1,7 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, useId } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Plus, RotateCcw, StopCircle, X } from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { AppShell, PrimaryButton, SecondaryButton, SectionCard } from "@/components/AppShell";
 import { KpiCard } from "@/components/KpiCard";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -142,17 +143,19 @@ function PipelineMonitor() {
           </div>
         )}
         {jobs.isLoading && (
-          <div className="px-4 py-6 text-center text-xs text-slate-400">Loading…</div>
+          <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+            Loading…
+          </div>
         )}
         {!jobs.isLoading && jobs.data?.length === 0 && (
-          <div className="px-4 py-8 text-center text-xs text-slate-400">
+          <div className="px-4 py-8 text-center text-xs text-slate-600 dark:text-slate-400">
             {status || participantId
               ? "No jobs match these filters."
               : "No pipeline jobs have run yet."}
           </div>
         )}
         {!!jobs.data?.length && (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-100/70 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700">
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -177,7 +180,7 @@ function PipelineMonitor() {
                         onClick={() => setExpanded(open ? null : job.id)}
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
                       >
-                        <td className="px-3 py-3 text-slate-400">
+                        <td className="px-3 py-3 text-slate-600 dark:text-slate-400">
                           {open ? (
                             <ChevronDown className="h-4 w-4" />
                           ) : (
@@ -188,14 +191,18 @@ function PipelineMonitor() {
                           <div className="font-mono font-bold text-xs text-slate-900 dark:text-white">
                             JOB-{job.id} · {job.name}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400">
                             {job.trigger} · {job.triggered_by}
                             {job.reprocess_of_id ? ` · reprocesses JOB-${job.reprocess_of_id}` : ""}
                           </div>
                         </td>
                         <td className="px-3 py-3 text-xs">
-                          <div className="font-semibold text-[#168FA8]">{job.participant_name}</div>
-                          <div className="text-[11px] text-slate-400">{job.source_name ?? "—"}</div>
+                          <div className="font-semibold text-[#0F6F83] dark:text-cyan-300">
+                            {job.participant_name}
+                          </div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                            {job.source_name ?? "—"}
+                          </div>
                         </td>
                         <td className="px-3 py-3">
                           <StatusBadge status={JOB_BADGE[job.status]}>{job.status}</StatusBadge>
@@ -211,7 +218,7 @@ function PipelineMonitor() {
                                       ? "bg-red-500"
                                       : job.status === "Paused"
                                         ? "bg-slate-400"
-                                        : "bg-[#168FA8]"
+                                        : "bg-[#0F6F83]"
                                 }`}
                                 style={{ width: `${job.progress}%` }}
                               />
@@ -221,7 +228,9 @@ function PipelineMonitor() {
                             </span>
                           </div>
                           {job.status === "Running" && (
-                            <div className="text-[10px] text-slate-400">{job.current_step}</div>
+                            <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                              {job.current_step}
+                            </div>
                           )}
                         </td>
                         <td className="px-3 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
@@ -259,7 +268,7 @@ function PipelineMonitor() {
                               <button
                                 disabled={act.isPending}
                                 onClick={() => act.mutate({ job, action: "reprocess" })}
-                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#168FA8]/10 text-[#168FA8] hover:bg-[#168FA8]/20 inline-flex items-center gap-1 disabled:opacity-50"
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#168FA8]/10 text-[#0F6F83] dark:text-cyan-300 hover:bg-[#168FA8]/20 inline-flex items-center gap-1 disabled:opacity-50"
                               >
                                 <RotateCcw className="h-3 w-3" /> Reprocess
                               </button>
@@ -298,20 +307,22 @@ function JobLog({ job }: { job: PipelineJob }) {
     <div className="p-4 font-mono text-xs leading-relaxed space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800 text-[#5CC8DD] font-bold">
         <span>Execution log — JOB-{job.id}</span>
-        <span className="text-slate-400 font-normal">
+        <span className="text-slate-600 dark:text-slate-400 font-normal">
           {job.submission_id ? `SUB-${job.submission_id} · ` : ""}
           {job.mapping_label ? `mapping ${job.mapping_label} · ` : ""}
           {job.summary}
         </span>
       </div>
-      {logs.isLoading && <div className="text-slate-400">Loading log…</div>}
+      {logs.isLoading && <div className="text-slate-600 dark:text-slate-400">Loading log…</div>}
       {logs.error && <div className="text-red-400">{errorMessage(logs.error)}</div>}
-      {logs.data?.length === 0 && <div className="text-slate-400">No log lines.</div>}
+      {logs.data?.length === 0 && (
+        <div className="text-slate-600 dark:text-slate-400">No log lines.</div>
+      )}
       <div className="space-y-0.5 max-h-80 overflow-y-auto">
         {logs.data?.map((line) => (
           <div key={line.id} className="flex items-start gap-3">
             <span className="text-slate-500 shrink-0">{formatDateTime(line.at)}</span>
-            <span className="text-slate-400 shrink-0 w-20">{line.step}</span>
+            <span className="text-slate-600 dark:text-slate-400 shrink-0 w-20">{line.step}</span>
             <span
               className={
                 line.level === "ERROR"
@@ -356,15 +367,17 @@ function PipelineConfigs({ canManage }: { canManage: boolean }) {
     >
       {error && <div className="px-4 py-2 text-xs text-red-600">{error}</div>}
       {configs.isLoading && (
-        <div className="px-4 py-6 text-center text-xs text-slate-400">Loading…</div>
+        <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+          Loading…
+        </div>
       )}
       {configs.data?.length === 0 && (
-        <div className="px-4 py-6 text-center text-xs text-slate-400">
+        <div className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-400">
           No scheduled pipelines. Automated API data sources with a schedule get one automatically.
         </div>
       )}
       {!!configs.data?.length && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-100/70 dark:bg-slate-800/70 text-left text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
@@ -384,7 +397,9 @@ function PipelineConfigs({ canManage }: { canManage: boolean }) {
                   <td className="px-4 py-2.5 font-semibold">
                     {c.name}
                     {c.is_default && (
-                      <span className="ml-1 text-[10px] text-slate-400">(from data source)</span>
+                      <span className="ml-1 text-[10px] text-slate-600 dark:text-slate-400">
+                        (from data source)
+                      </span>
                     )}
                   </td>
                   <td className="px-4 py-2.5">
@@ -407,7 +422,7 @@ function PipelineConfigs({ canManage }: { canManage: boolean }) {
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <button
                         onClick={() => setEditing(c)}
-                        className="text-[#168FA8] font-semibold mr-3"
+                        className="text-[#0F6F83] dark:text-cyan-300 font-semibold mr-3"
                       >
                         Edit
                       </button>
@@ -436,6 +451,8 @@ function PipelineConfigs({ canManage }: { canManage: boolean }) {
 }
 
 function ConfigModal({ config, onClose }: { config?: PipelineConfig; onClose: () => void }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   const sources = useIntegrations();
   const mappings = useMappings();
   const automated = (sources.data ?? []).filter((s) => s.integration_mode === "Automated API");
@@ -474,17 +491,20 @@ function ConfigModal({ config, onClose }: { config?: PipelineConfig; onClose: ()
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-bold text-base text-slate-900 dark:text-white">
+          <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
             {config ? "Edit pipeline" : "New pipeline configuration"}
           </h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

@@ -29,7 +29,8 @@ import {
 const WINDOWS = [3, 6, 12, 24];
 
 function RateBar({ value, bad }: { value: number | null; bad?: boolean }) {
-  if (value === null) return <span className="text-[11px] text-[#7B8798]">No data</span>;
+  if (value === null)
+    return <span className="text-[11px] text-[#5B6878] dark:text-slate-400">No data</span>;
   return (
     <div className="flex items-center gap-2 min-w-36">
       <div className="h-2 flex-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -39,7 +40,7 @@ function RateBar({ value, bad }: { value: number | null; bad?: boolean }) {
         />
       </div>
       <span
-        className={`text-xs font-semibold w-12 text-right ${bad ? "text-[#DC3154]" : "text-[#12825E]"}`}
+        className={`text-xs font-semibold w-12 text-right ${bad ? "text-[#B4233F] dark:text-rose-300" : "text-[#0E7A57] dark:text-emerald-300"}`}
       >
         {pct(value)}
       </span>
@@ -56,7 +57,8 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
     <SectionCard
       title={
         <span className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-[#168FA8]" /> Failure rate by participant
+          <BarChart3 className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300" /> Failure rate by
+          participant
         </span>
       }
       action={
@@ -75,7 +77,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
       }
       noPad
     >
-      <p className="px-6 pt-3 text-[11px] text-[#7B8798]">
+      <p className="px-6 pt-3 text-[11px] text-[#5B6878] dark:text-slate-400">
         Failure rate: submissions that failed validation or were rejected after review, as a share
         of all submissions in the window (REQ-COMP-008). Deadline adherence: deadlines that fell due
         in the window and were met with an approved file received by the due date.
@@ -83,7 +85,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
       <LoadState loading={rates.isLoading} error={rates.error} />
       {rates.data && rates.data.length === 0 && <EmptyState title="No participants yet" />}
       {rates.data && rates.data.length > 0 && (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
@@ -104,7 +106,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
                 >
                   <td className={tdCls}>
                     <div className="font-semibold">{r.participant_name}</div>
-                    <div className="text-[11px] text-[#7B8798]">
+                    <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                       {r.institution_type}
                       {r.status !== "Active" ? ` · ${r.status}` : ""}
                     </div>
@@ -114,7 +116,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
                   </td>
                   <td className={tdCls}>
                     {r.failure.total === 0 ? (
-                      <span className="text-[11px] text-[#7B8798]">
+                      <span className="text-[11px] text-[#5B6878] dark:text-slate-400">
                         No submissions since {fmtDay(r.failure.window_start)}
                       </span>
                     ) : (
@@ -122,7 +124,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
                         <div>
                           {r.failure.failed_or_rejected} of {r.failure.total}
                         </div>
-                        <div className="text-[11px] text-[#7B8798]">
+                        <div className="text-[11px] text-[#5B6878] dark:text-slate-400">
                           {r.failure.validation_failed} failed validation · {r.failure.rejected}{" "}
                           rejected
                         </div>
@@ -132,7 +134,7 @@ export function FailureRatesPanel({ onOpenIncident }: { onOpenIncident: (id: num
                   <td className={tdCls}>
                     <RateBar value={r.adherence.rate_pct} />
                     {r.adherence.total > 0 && (
-                      <div className="text-[11px] text-[#7B8798] mt-0.5">
+                      <div className="text-[11px] text-[#5B6878] dark:text-slate-400 mt-0.5">
                         {r.adherence.on_time} of {r.adherence.total} deadlines met on time
                       </div>
                     )}
@@ -230,18 +232,18 @@ export function HistoryModal({
                     ? "bg-[#16A979]"
                     : ["Rejected", "Validation Failed", "Overdue", "Open"].includes(e.status)
                       ? "bg-[#DC3154]"
-                      : "bg-[#168FA8]"
+                      : "bg-[#0F6F83]"
                 }`}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-[#7B8798] w-36 shrink-0">
+                <span className="text-[11px] text-[#5B6878] dark:text-slate-400 w-36 shrink-0">
                   {fmtDateTime(e.at)}
                 </span>
                 {e.status && <StatusPill status={e.status} />}
                 {e.incident_id ? (
                   <button
                     onClick={() => onOpenIncident(e.incident_id!)}
-                    className="text-xs font-semibold text-[#168FA8] hover:underline cursor-pointer text-left"
+                    className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline cursor-pointer text-left"
                   >
                     {e.title}
                   </button>

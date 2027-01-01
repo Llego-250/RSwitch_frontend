@@ -35,7 +35,13 @@ function contentSecurityPolicy(apiUrl: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
+  // A build-time constant, so that builds without the flag do not contain the accounts.
+  define: {
+    __SHOW_DEMO_ACCOUNTS__:
+      command === "serve" ||
+      loadEnv(mode, process.cwd(), "VITE_").VITE_SHOW_DEMO_ACCOUNTS === "true",
+  },
   plugins: [
     TanStackRouterVite({ target: "react", autoCodeSplitting: true }),
     react(),

@@ -15,6 +15,7 @@ const seeded = existsSync(join(data, "rdip.db"));
 
 const env = {
   ...process.env,
+  APP_ENV: "development",
   DATABASE_URL: `sqlite:///${data.replaceAll("\\", "/")}/rdip.db`,
   STORAGE_BACKEND: "local",
   LOCAL_STORAGE_DIR: join(data, "storage"),

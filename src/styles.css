@@ -15,9 +15,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans:    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono:    "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -25,43 +25,43 @@
   --radius-xl: 12px;
 
   /* shadcn/Radix */
-  --color-background:          var(--background);
-  --color-foreground:          var(--foreground);
-  --color-card:                var(--card);
-  --color-card-foreground:     var(--card-foreground);
-  --color-popover:             var(--popover);
-  --color-popover-foreground:  var(--popover-foreground);
-  --color-primary:             var(--primary);
-  --color-primary-foreground:  var(--primary-foreground);
-  --color-secondary:           var(--secondary);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted:               var(--muted);
-  --color-muted-foreground:    var(--muted-foreground);
-  --color-accent:              var(--accent);
-  --color-accent-foreground:   var(--accent-foreground);
-  --color-destructive:         var(--destructive);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-border:              var(--border);
-  --color-input:               var(--input);
-  --color-ring:                var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
   /* RDIP Design System Custom Theme Tokens */
-  --color-rdip-teal:         #168FA8;
-  --color-rdip-teal-dark:    #0F6F83;
-  --color-rdip-teal-light:   #E7F5F8;
-  --color-rdip-navy:         #172033;
-  --color-rdip-slate:        #526174;
-  --color-rdip-muted:        #7B8798;
-  --color-rdip-bg:           #F4F7F9;
-  --color-rdip-card:         #FFFFFF;
-  --color-rdip-border:       #DCE3E8;
+  --color-rdip-teal: #168fa8;
+  --color-rdip-teal-dark: #0f6f83;
+  --color-rdip-teal-light: #e7f5f8;
+  --color-rdip-navy: #172033;
+  --color-rdip-slate: #526174;
+  --color-rdip-muted: #5b6878;
+  --color-rdip-bg: #f4f7f9;
+  --color-rdip-card: #ffffff;
+  --color-rdip-border: #dce3e8;
 
-  --color-rdip-success:      #16A979;
-  --color-rdip-success-bg:   #E8F7F1;
-  --color-rdip-warning:      #D97706;
-  --color-rdip-warning-bg:   #FFF3DF;
-  --color-rdip-danger:       #DC3154;
-  --color-rdip-danger-bg:    #FDECEF;
+  --color-rdip-success: #16a979;
+  --color-rdip-success-bg: #e8f7f1;
+  --color-rdip-warning: #d97706;
+  --color-rdip-warning-bg: #fff3df;
+  --color-rdip-danger: #dc3154;
+  --color-rdip-danger-bg: #fdecef;
 }
 
 /* ===========================
@@ -70,58 +70,61 @@
    =========================== */
 :root {
   /* Primary Teal Palette */
-  --primary-50:  #E7F5F8;
-  --primary-100: #CDECF1;
-  --primary-500: #168FA8;
-  --primary-700: #0F6F83;
-  --primary-900: #073B4C;
+  --primary-50: #e7f5f8;
+  --primary-100: #cdecf1;
+  --primary-500: #168fa8;
+  --primary-700: #0f6f83;
+  --primary-900: #073b4c;
 
   /* Text Colors */
-  --ink:         #172033; /* Deep Navy */
-  --ink-sec:     #526174; /* Slate */
-  --ink-muted:   #7B8798; /* Muted Text */
+  --ink: #172033; /* Deep Navy */
+  --ink-sec: #526174; /* Slate */
+  --ink-muted: #5b6878; /* Muted Text */
 
   /* Surface & Background */
-  --paper:       #F4F7F9; /* Cool Gray Application BG */
-  --surface:     #FFFFFF; /* Pure White Card */
-  --border:      #DCE3E8; /* Soft Border */
+  --paper: #f4f7f9; /* Cool Gray Application BG */
+  --surface: #ffffff; /* Pure White Card */
+  --border: #dce3e8; /* Soft Border */
 
   /* Status Colors */
-  --ok:          #16A979;
-  --ok-bg:       #E8F7F1;
-  --warn:        #D97706;
-  --warn-bg:     #FFF3DF;
-  --fail:        #DC3154;
-  --fail-bg:     #FDECEF;
-  --info:        #168FA8;
-  --info-bg:     #E7F5F8;
+  --ok: #0e7a57;
+  --ok-bg: #e8f7f1;
+  --warn: #a35200;
+  --warn-bg: #fff3df;
+  --fail: #b4233f;
+  --fail-bg: #fdecef;
+  --info: #0f6f83;
+  --info-bg: #e7f5f8;
 
   /* Component Mappings */
-  --background:              #F4F7F9;
-  --foreground:              #172033;
-  --card:                    #FFFFFF;
-  --card-foreground:         #172033;
-  --popover:                 #FFFFFF;
-  --popover-foreground:      #172033;
-  --primary:                 #168FA8;
-  --primary-foreground:      #FFFFFF;
-  --secondary:               #E7F5F8;
-  --secondary-foreground:    #172033;
-  --muted:                   #F4F7F9;
-  --muted-foreground:        #7B8798;
-  --accent:                  #E7F5F8;
-  --accent-foreground:       #0F6F83;
-  --input:                   #DCE3E8;
-  --destructive:             #DC3154;
-  --destructive-foreground:  #FFFFFF;
-  --ring:                    #168FA8;
-  --radius:                  0.75rem;
+  --background: #f4f7f9;
+  --foreground: #172033;
+  --card: #ffffff;
+  --card-foreground: #172033;
+  --popover: #ffffff;
+  --popover-foreground: #172033;
+  --primary: #0f6f83;
+  --primary-foreground: #ffffff;
+  --secondary: #e7f5f8;
+  --secondary-foreground: #172033;
+  --muted: #f4f7f9;
+  --muted-foreground: #5b6878;
+  --accent: #e7f5f8;
+  --accent-foreground: #0f6f83;
+  --input: #dce3e8;
+  --destructive: #b4233f;
+  --destructive-foreground: #ffffff;
+  --ring: #168fa8;
+  --radius: 0.75rem;
 }
 
 @layer base {
-  * { border-color: var(--border); }
+  * {
+    border-color: var(--border);
+  }
 
-  html, body {
+  html,
+  body {
     background-color: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -131,13 +134,18 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     font-family: var(--font-sans);
     letter-spacing: -0.015em;
     color: var(--ink);
   }
 
-  .font-mono, code, kbd {
+  .font-mono,
+  code,
+  kbd {
     font-family: var(--font-mono);
   }
 
@@ -148,7 +156,9 @@
   }
 
   /* Tabular numbers for financial data */
-  .tabular { font-variant-numeric: tabular-nums; }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* ==========================================================================
@@ -171,7 +181,9 @@
   border-radius: 9999px;
   border: 1.5px solid transparent;
   background-clip: padding-box;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -219,8 +231,18 @@
 }
 
 /* Data visualization color utilities */
-@utility chart-1 { color: #168FA8; }
-@utility chart-2 { color: #16A979; }
-@utility chart-3 { color: #0F6F83; }
-@utility chart-4 { color: #D97706; }
-@utility chart-5 { color: #DC3154; }
+@utility chart-1 {
+  color: #168fa8;
+}
+@utility chart-2 {
+  color: #16a979;
+}
+@utility chart-3 {
+  color: #0f6f83;
+}
+@utility chart-4 {
+  color: #d97706;
+}
+@utility chart-5 {
+  color: #dc3154;
+}

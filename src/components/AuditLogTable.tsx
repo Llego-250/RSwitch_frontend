@@ -61,7 +61,7 @@ export const AuditLogTable: React.FC<{
       <div className="p-4 border-b border-neutral-200 dark:border-slate-800 space-y-3 bg-neutral-50/50 dark:bg-slate-900/50">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-[#168FA8]" />
+            <FileText className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300" />
             <h3 className="text-sm font-bold text-neutral-900 dark:text-white">{title}</h3>
             {!logs.isLoading && (
               <span className="text-[11px] text-neutral-500">
@@ -77,7 +77,7 @@ export const AuditLogTable: React.FC<{
               onClick={exportCsv}
               disabled={exporting || !!rangeError}
               title="Exports every event in the selected date range (all of them when no range is set)"
-              className="h-9 px-3 text-xs rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-[#168FA8] hover:bg-[#E7F5F8] disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="h-9 px-3 text-xs rounded-lg border border-neutral-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-[#0F6F83] dark:text-cyan-300 hover:bg-[#E7F5F8] disabled:opacity-50 inline-flex items-center gap-1.5"
             >
               <Download className="h-3.5 w-3.5" />{" "}
               {exporting ? "Exporting…" : "Export CSV for date range"}
@@ -150,7 +150,7 @@ export const AuditLogTable: React.FC<{
       {(error || (logs.error && !serverFields.date_to)) && (
         <div className="px-4 py-2 text-xs text-rose-600">{error ?? errorMessage(logs.error)}</div>
       )}
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-neutral-100/70 dark:bg-slate-800 border-b border-neutral-200 dark:border-slate-700 text-neutral-600 dark:text-slate-300 uppercase font-mono text-[10px]">
             <tr>
@@ -198,7 +198,9 @@ export const AuditLogTable: React.FC<{
                     {log.actor_email} · {log.actor_role}
                   </div>
                 </td>
-                <td className="px-4 py-3 font-mono font-medium text-[#168FA8]">{log.action}</td>
+                <td className="px-4 py-3 font-mono font-medium text-[#0F6F83] dark:text-cyan-300">
+                  {log.action}
+                </td>
                 <td className="px-4 py-3 text-neutral-700 dark:text-slate-300 max-w-xs break-words">
                   {log.resource}
                 </td>

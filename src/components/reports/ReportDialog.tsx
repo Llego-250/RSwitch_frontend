@@ -301,7 +301,7 @@ export function ReportDialog({
             {saveTemplate.isPending ? "Saving…" : "Save template"}
           </SecondaryButton>
           {templateSaved && (
-            <span className="text-xs text-[#12825E] inline-flex items-center gap-1 h-9">
+            <span className="text-xs text-[#0E7A57] dark:text-emerald-300 inline-flex items-center gap-1 h-9">
               <CheckCircle2 className="h-3.5 w-3.5" /> Saved “{templateSaved}”
             </span>
           )}
@@ -310,7 +310,7 @@ export function ReportDialog({
 
       {error ? <FormError message={errorMessage(error)} /> : null}
       {run?.status === "Completed" && (
-        <div className="rounded-xl border border-[#16A979]/30 bg-[#E8F7F1] dark:bg-emerald-950/40 px-3 py-2 text-xs text-[#12825E] flex items-center gap-2">
+        <div className="rounded-xl border border-[#16A979]/30 bg-[#E8F7F1] dark:bg-emerald-950/40 px-3 py-2 text-xs text-[#0E7A57] dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4" />
           {run.ref} generated ({run.row_count ?? 0} records) and downloaded — it is also in the
           report history.

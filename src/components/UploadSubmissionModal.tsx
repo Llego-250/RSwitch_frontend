@@ -1,10 +1,11 @@
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { useRole } from "@/context/RoleContext";
 // Manual Data Upload (SRS §8.2, §6.1 steps 2-4a, §6.4): Compliance or
 // Technical/Admin staff upload a file a participant sent offline. Reused by
 // the Integrations and Compliance pages.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Upload, X } from "lucide-react";
@@ -64,6 +65,8 @@ function UploadForm({
   replacesSubmissionId: initialReplaces,
   onUploaded,
 }: UploadSubmissionModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
+  const titleId = useId();
   const { role } = useRole();
   const queryClient = useQueryClient();
   const participants = useParticipants();
@@ -171,13 +174,16 @@ function UploadForm({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h2 className="font-bold text-base text-slate-900 dark:text-white">
+            <h2 id={titleId} className="font-bold text-base text-slate-900 dark:text-white">
               Upload data file on behalf of a participant
             </h2>
             <p className="text-xs text-slate-500">
@@ -187,7 +193,7 @@ function UploadForm({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-slate-600 dark:text-slate-400 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -212,7 +218,10 @@ function UploadForm({
               . Pipeline job JOB-{result.job.id} is {result.job.status.toLowerCase()} to load it.
             </p>
             {canOpenRoute(role, "/pipelines") && (
-              <Link to="/pipelines" className="font-semibold text-[#168FA8] hover:underline">
+              <Link
+                to="/pipelines"
+                className="font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
+              >
                 Follow it in the Pipeline Monitor →
               </Link>
             )}
@@ -309,7 +318,9 @@ function UploadForm({
                     Data source
                   </label>
                   {sources.isLoading ? (
-                    <div className="text-slate-400 h-9 flex items-center">Loading…</div>
+                    <div className="text-slate-600 dark:text-slate-400 h-9 flex items-center">
+                      Loading…
+                    </div>
                   ) : manualSources.length === 0 ? (
                     <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5">
                       No Manual Upload data source for this participant. A Technical/Admin user can
@@ -432,7 +443,9 @@ function UploadForm({
                             .map((c) => `${c.name}${c.required ? "*" : ""}`)
                             .join(", ") || "No columns defined"}
                   </div>
-                  <p className="mt-1 text-[10px] text-slate-400">* required column</p>
+                  <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-400">
+                    * required column
+                  </p>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -446,13 +459,13 @@ function UploadForm({
                         : "border-slate-300 dark:border-slate-700"
                     }`}
                   >
-                    <Upload className="h-7 w-7 text-slate-400" />
-                    <span className="text-xs font-semibold text-[#168FA8]">
+                    <Upload className="h-7 w-7 text-slate-600 dark:text-slate-400" />
+                    <span className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300">
                       {file
                         ? `${file.name} · ${(file.size / 1024).toFixed(1)} KB`
                         : "Choose the file the institution sent"}
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
                       CSV (UTF-8), XLSX or XML · max 50 MB
                     </span>
                     <input

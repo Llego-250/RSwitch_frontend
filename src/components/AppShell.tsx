@@ -389,7 +389,7 @@ export function AppShell({
         className={`
           fixed lg:static inset-y-3 left-3 z-40 lg:z-10
           ${isCollapsed ? "lg:w-20" : "w-64 lg:w-72"} shrink-0
-          bg-[#168FA8] border-[#0F6F83]/40
+          bg-[#0F6F83] border-[#0F6F83]/40
           backdrop-blur-md rounded-[24px] p-3.5 lg:p-4 flex flex-col justify-between
           border shadow-lg text-white
           transition-all duration-300 ease-in-out
@@ -413,7 +413,7 @@ export function AppShell({
                 className="h-full w-full object-contain filter drop-shadow-xs transition-all duration-200 group-hover:opacity-0 group-hover:scale-75"
               />
               {/* Collapse/Expand Sidebar Icon (appears on hover) */}
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 text-[#168FA8]">
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 text-[#0F6F83] dark:text-cyan-300">
                 {isCollapsed ? (
                   <PanelLeftOpen className="h-5 w-5 stroke-[2.5]" />
                 ) : (
@@ -476,7 +476,7 @@ export function AppShell({
                       `}
                       >
                         <Icon
-                          className={`${isSub ? "h-4 w-4" : "h-5 w-5"} shrink-0 ${active ? "text-[#168FA8]" : "text-white"}`}
+                          className={`${isSub ? "h-4 w-4" : "h-5 w-5"} shrink-0 ${active ? "text-[#0F6F83] dark:text-cyan-300" : "text-white"}`}
                         />
                         {!isCollapsed && <span className="truncate">{it.label}</span>}
                       </Link>
@@ -506,11 +506,11 @@ export function AppShell({
                   <div className="text-xs font-bold truncate text-[#092E3D]">
                     {user?.fullName ?? roleLabel}
                   </div>
-                  <div className="text-[10px] font-mono text-[#2B8FB1] font-bold truncate">
+                  <div className="text-[10px] font-mono text-[#0F6F83] font-bold truncate">
                     {user?.roleTitle ?? ROLES.find((r) => r.id === role)?.scope}
                   </div>
                 </div>
-                <ChevronUp className="h-4 w-4 text-[#2B8FB1] shrink-0" />
+                <ChevronUp className="h-4 w-4 text-[#0F6F83] dark:text-cyan-300 shrink-0" />
               </>
             )}
           </div>
@@ -524,7 +524,7 @@ export function AppShell({
                 <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                   {user?.fullName}
                 </div>
-                <div className="text-[10px] font-mono text-slate-400 truncate">
+                <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">
                   {user?.email} · {user?.roleTitle}
                 </div>
               </div>
@@ -602,7 +602,7 @@ export function AppShell({
             onClick={() => setSearchOpen(true)}
             className="relative flex-1 max-w-xl h-11 cursor-pointer group"
           >
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7A8E9C] group-hover:text-[#56B4D3] transition-colors" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5B6878] dark:text-slate-400 group-hover:text-[#56B4D3] transition-colors" />
             <input
               type="text"
               readOnly
@@ -610,7 +610,7 @@ export function AppShell({
               className={`w-full h-full pl-11 pr-16 rounded-full ${
                 isDark
                   ? "bg-slate-800/80 text-slate-200 placeholder:text-slate-400 border-slate-700"
-                  : "bg-[#DAE2E7] hover:bg-[#D6E0E6] text-[#1E293B] placeholder:text-[#7A8E9C] border-white/60"
+                  : "bg-[#DAE2E7] hover:bg-[#D6E0E6] text-[#1E293B] placeholder:text-[#5B6878] border-white/60"
               } text-xs sm:text-sm font-medium transition-all border shadow-inner outline-none cursor-pointer`}
             />
             <div className="absolute right-3 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-1 px-2 py-1 rounded-md bg-white/60 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 text-[10px] font-mono text-slate-500 dark:text-slate-300">
@@ -639,14 +639,16 @@ export function AppShell({
             <div className="relative" ref={notifMenuRef}>
               <button
                 onClick={() => setNotifOpen(!notifOpen)}
-                aria-label="View notifications"
+                aria-haspopup="true"
+                aria-expanded={notifOpen}
                 className={`h-11 px-3.5 sm:px-4 rounded-full ${
                   isDark
                     ? "bg-slate-800 text-slate-300 border-slate-700"
                     : "bg-[#DAE2E7] text-[#526678] border-white/60"
                 } hover:bg-white dark:hover:bg-slate-700 flex items-center gap-2 text-xs font-mono border shadow-sm transition-all relative cursor-pointer`}
               >
-                <Bell className="h-4 w-4 text-[#56B4D3]" />
+                <Bell className="h-4 w-4 text-[#56B4D3]" aria-hidden />
+                <span className="sr-only">Notifications</span>
                 <span className="hidden sm:inline">
                   {new Date().toLocaleDateString("en-US", {
                     month: "2-digit",
@@ -655,8 +657,9 @@ export function AppShell({
                   })}
                 </span>
                 {unreadCount > 0 ? (
-                  <span className="h-4 px-1.5 rounded-full bg-red-500 text-white font-bold text-[10px] flex items-center justify-center animate-pulse">
+                  <span className="h-4 px-1.5 rounded-full bg-red-600 text-white font-bold text-[10px] flex items-center justify-center animate-pulse">
                     {unreadCount}
+                    <span className="sr-only"> unread</span>
                   </span>
                 ) : (
                   <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -694,7 +697,7 @@ export function AppShell({
                         <button
                           onClick={clearReadNotifications}
                           title="Clear read notifications"
-                          className="text-[11px] text-slate-400 hover:text-red-500 font-medium flex items-center gap-1"
+                          className="text-[11px] text-slate-600 dark:text-slate-400 hover:text-red-500 font-medium flex items-center gap-1"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Clear
@@ -723,7 +726,7 @@ export function AppShell({
                   {/* Notification List */}
                   <div className="max-h-72 overflow-y-auto py-1 space-y-1.5 divide-y divide-slate-100 dark:divide-slate-800 scrollbar-none">
                     {filteredNotifs.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-slate-400 font-medium">
+                      <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400 font-medium">
                         No notifications in this view
                       </div>
                     ) : (
@@ -752,7 +755,7 @@ export function AppShell({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
                               <span className="font-semibold text-xs truncate">{n.title}</span>
-                              <span className="text-[10px] text-slate-400 font-mono shrink-0 ml-1">
+                              <span className="text-[10px] text-slate-600 dark:text-slate-400 font-mono shrink-0 ml-1">
                                 {n.time}
                               </span>
                             </div>
@@ -769,7 +772,7 @@ export function AppShell({
                     <Link
                       to="/notifications"
                       onClick={() => setNotifOpen(false)}
-                      className="text-xs font-semibold text-[#168FA8] hover:underline"
+                      className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 hover:underline"
                     >
                       View history (90 days)
                     </Link>
@@ -896,14 +899,14 @@ export function AppShell({
             className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${isDark ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-[#DCE3E8] text-[#172033]"}`}
           >
             <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-              <Search className="h-5 w-5 text-[#168FA8] shrink-0" />
+              <Search className="h-5 w-5 text-[#0F6F83] dark:text-cyan-300 shrink-0" />
               <input
                 type="text"
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Type to search portal modules..."
-                className="flex-1 bg-transparent border-none outline-none text-sm font-medium placeholder:text-[#7B8798]"
+                className="flex-1 bg-transparent border-none outline-none text-sm font-medium placeholder:text-[#5B6878]"
               />
               <button
                 onClick={() => setSearchOpen(false)}
@@ -915,7 +918,7 @@ export function AppShell({
 
             <div className="max-h-80 overflow-y-auto p-2 space-y-1">
               {filteredSearchItems.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#7B8798]">
+                <div className="p-6 text-center text-xs text-[#5B6878] dark:text-slate-400">
                   No portal modules match "<span className="font-semibold">{searchQuery}</span>"
                 </div>
               ) : (
@@ -929,11 +932,11 @@ export function AppShell({
                       className="p-3 rounded-xl flex items-center justify-between hover:bg-[#E7F5F8] dark:hover:bg-slate-800 transition-colors group cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-xl bg-[#E7F5F8] dark:bg-slate-800 text-[#168FA8] flex items-center justify-center shrink-0">
+                        <div className="h-9 w-9 rounded-xl bg-[#E7F5F8] dark:bg-slate-800 text-[#0F6F83] dark:text-cyan-300 flex items-center justify-center shrink-0">
                           <Icon className="h-5 w-5" />
                         </div>
                         <div>
-                          <div className="font-bold text-sm text-[#172033] dark:text-slate-100 group-hover:text-[#168FA8] transition-colors">
+                          <div className="font-bold text-sm text-[#172033] dark:text-slate-100 group-hover:text-[#0F6F83] transition-colors">
                             {it.label}
                           </div>
                           {it.desc && (
@@ -941,7 +944,7 @@ export function AppShell({
                           )}
                         </div>
                       </div>
-                      <span className="text-xs font-semibold text-[#168FA8] opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-xs font-semibold text-[#0F6F83] dark:text-cyan-300 opacity-0 group-hover:opacity-100 transition-opacity">
                         Go →
                       </span>
                     </Link>
@@ -973,7 +976,7 @@ export function PrimaryButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="h-10 px-4 rounded-xl text-sm font-semibold bg-[#168FA8] hover:bg-[#0F6F83] text-white shadow-xs transition-all duration-200 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer active:scale-98"
+      className="h-10 px-4 rounded-xl text-sm font-semibold bg-[#0F6F83] hover:bg-[#0B5A6B] text-white shadow-xs transition-all duration-200 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer active:scale-98"
     >
       {icon}
       {children}
@@ -1016,7 +1019,7 @@ export function FilterChip({
       className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#526174] dark:text-slate-200 border border-[#DCE3E8] dark:border-slate-700 shadow-2xs transition-all inline-flex items-center gap-2 text-xs font-semibold cursor-pointer active:scale-98 font-sans"
     >
       <span className="text-xs font-normal text-[#526174] dark:text-slate-400">{label}</span>
-      <span className="font-semibold text-[#168FA8]">{value}</span>
+      <span className="font-semibold text-[#0F6F83] dark:text-cyan-300">{value}</span>
       <ChevronDown className="h-3.5 w-3.5 opacity-70 text-[#526174]" />
     </button>
   );

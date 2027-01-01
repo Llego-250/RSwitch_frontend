@@ -72,7 +72,7 @@ function Governance() {
               onClick={() => setTab(t.id)}
               className={`h-8 px-4 rounded-xl text-xs font-sans font-semibold border cursor-pointer ${
                 tab === t.id
-                  ? "bg-[#168FA8] text-white border-[#168FA8]"
+                  ? "bg-[#0F6F83] text-white border-[#168FA8]"
                   : "bg-white dark:bg-slate-800 text-[#526174] dark:text-slate-300 border-[#DCE3E8] dark:border-slate-700"
               }`}
             >
@@ -80,7 +80,7 @@ function Governance() {
             </button>
           ))}
           {!canManage && (
-            <span className="ml-auto text-[11px] text-[#7B8798]">
+            <span className="ml-auto text-[11px] text-[#5B6878] dark:text-slate-400">
               View only · Compliance manages governance records
             </span>
           )}

@@ -48,7 +48,7 @@ export const authInputClass =
 export const authLabelClass = "mb-1.5 block text-[13px] font-medium text-[var(--neutral-700)]";
 
 export const authButtonClass =
-  "flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary-500)] text-[15px] font-semibold text-white transition-colors hover:bg-[var(--primary-700)] disabled:opacity-60";
+  "flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary-700)] text-[15px] font-semibold text-white transition-colors hover:bg-[var(--primary-900)] disabled:opacity-60";
 
 export function AuthNotice({
   tone,

@@ -1,14 +1,25 @@
-import type { Meta, StoryObj } from '@storybook/react';
-import { StatusBadge } from './StatusBadge';
+import type { Meta, StoryObj } from "@storybook/react";
+import { StatusBadge } from "./StatusBadge";
 
 const meta: Meta<typeof StatusBadge> = {
-  title: 'RDIP/Components/StatusBadge',
+  title: "RDIP/Components/StatusBadge",
   component: StatusBadge,
-  tags: ['autodocs'],
+  tags: ["autodocs"],
   argTypes: {
     status: {
-      control: 'select',
-      options: ['healthy', 'warning', 'failed', 'running', 'queued', 'paused', 'completed', 'draft', 'active', 'inactive'],
+      control: "select",
+      options: [
+        "healthy",
+        "warning",
+        "failed",
+        "running",
+        "queued",
+        "paused",
+        "completed",
+        "draft",
+        "active",
+        "inactive",
+      ],
     },
   },
 };
@@ -18,30 +29,30 @@ type Story = StoryObj<typeof StatusBadge>;
 
 export const Healthy: Story = {
   args: {
-    status: 'healthy',
+    status: "healthy",
   },
 };
 
 export const Warning: Story = {
   args: {
-    status: 'warning',
+    status: "warning",
   },
 };
 
 export const Failed: Story = {
   args: {
-    status: 'failed',
+    status: "failed",
   },
 };
 
 export const Running: Story = {
   args: {
-    status: 'running',
+    status: "running",
   },
 };
 
 export const Draft: Story = {
   args: {
-    status: 'draft',
+    status: "draft",
   },
 };

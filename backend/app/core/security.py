@@ -14,9 +14,9 @@ from typing import Optional
 from uuid import uuid4
 
 import bcrypt
+import jwt
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
-from jose import JWTError, jwt
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -211,7 +211,7 @@ def _unauthorized(message: str = "Could not validate credentials", code: str = "
 def decode_payload(token: str) -> dict:
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise _unauthorized("Your session has expired. Please sign in again.", "session_expired")
     if not payload.get("sub"):
         raise _unauthorized()

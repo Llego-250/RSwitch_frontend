@@ -24,7 +24,7 @@ from app.models.integration import AuthType, Integration, IntegrationMode
 from app.models.participant import Participant
 from app.models.pipeline import PipelineConfig, PipelineJob, PipelineLog
 from app.models.submission import Submission
-from app.models.template import FieldMapping, IngestionTemplate, MappingVersion, TemplateColumn
+from app.models.template import FieldMapping, IngestionTemplate, TemplateColumn
 from app.services import mapping as svc
 from app.services.ingestion import resolve_template
 from app.services import pipeline_jobs, pipeline_runner
